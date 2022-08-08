@@ -1,0 +1,183 @@
+/*
+ * FreeRTOS V202112.00
+ * Copyright (C) 2020 Amazon.com, Inc. or its affiliates.  All Rights Reserved.
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy of
+ * this software and associated documentation files (the "Software"), to deal in
+ * the Software without restriction, including without limitation the rights to
+ * use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+ * the Software, and to permit persons to whom the Software is furnished to do so,
+ * subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in all
+ * copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+ * FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+ * COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+ * IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+ * CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+ *
+ * https://www.FreeRTOS.org
+ * https://aws.amazon.com/freertos
+ *
+ */
+
+/*
+ * Creates the demo application tasks, then starts the scheduler.  The WEB
+ * documentation provides more details of the demo application tasks.
+ *
+ * Main. c also creates four other tasks:
+ *
+ * 1) vErrorChecks()
+ * This only executes every few seconds but has the highest priority so is
+ * guaranteed to get processor time.  Its main function is to check that all
+ * the standard demo application tasks are still operational and have not
+ * experienced any errors.  vErrorChecks() will toggle the on board LED
+ * every mainNO_ERROR_FLASH_PERIOD milliseconds if none of the demo application
+ * tasks have reported an error.  Should any task report an error at any time
+ * the rate at which the on board LED is toggled is increased to
+ * mainERROR_FLASH_PERIOD - providing visual feedback that something has gone
+ * wrong.
+ *
+ * 2) vRegisterCheck()
+ * This is a very simple task that checks that all the registers are always
+ * in their expected state.  The task only makes use of the A register, so
+ * all the other registers should always contain their initial values.
+ * An incorrect value indicates an error in the context switch mechanism.
+ * The task operates at the idle priority so will be preempted regularly.
+ * Any error will cause the toggle rate of the on board LED to increase to
+ * mainERROR_FLASH_PERIOD milliseconds.
+ *
+ * 3 and 4) vFLOPCheck1() and vFLOPCheck2()
+ * These are very basic versions of the standard FLOP tasks.  They are good
+ * at detecting errors in the context switch mechanism, and also check that
+ * the floating point libraries are correctly built to be re-enterant.  The
+ * stack restrictions of the 8051 prevent the use of the standard FLOP demo
+ * tasks.
+ */
+
+/* Standard includes. */
+#include <stdlib.h>
+
+/* Scheduler includes. */
+#include "FreeRTOS.h"
+#include "task.h"
+
+/* Application includes. */
+
+
+/*
+ * Setup the Byd microcontroller for its fastest operation.
+ */
+static void prvSetupSystemClock(void);
+
+/*
+ * Setup the peripherals, including the on board LED.
+ */
+static void prvSetupHardware(void);
+
+/*
+ * Toggle the state of the on board LED.
+ */
+static void prvToggleOnBoardLED(void);
+
+
+/*-----------------------------------------------------------*/
+
+/*
+ * Starts all the other tasks, then starts the scheduler.
+ */
+void main(void)
+{
+    /* Initialise the hardware including the system clock and on board
+    LED. */
+    prvSetupHardware();
+
+    xTaskCreate(vTest, "Test", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
+
+    /* Finally kick off the scheduler.  This function should never return. */
+    vTaskStartScheduler();
+
+    /* Should never reach here as the tasks will now be executing under control
+    of the scheduler. */
+}
+/*-----------------------------------------------------------*/
+
+/*
+ * Setup the hardware prior to using the scheduler.  Most of the Byd
+ * specific initialisation is performed here leaving standard 8052 setup
+ * only in the driver code.
+ */
+static void prvSetupHardware(void)
+{
+    // Bor 0
+    REG_ADDR = 0x2D;
+    REG_DATA &= ~0x20;
+
+    // WDT init
+    EA = 0;
+    IPL1 &= ~0x80;
+    IRCON1 &= ~0x80;
+    INT_PE_STAT = ~0x10;
+    WDT_EN = 0;
+    WDT_CTRL = 7;
+    IEN1 |= 0x80;
+    EA = 1;
+
+    // Led Pin init
+    TRISH &= ~ucLED_BIT;
+    DATAH &= ~ucLED_BIT;
+
+    prvSetupSystemClock();
+}
+/*-----------------------------------------------------------*/
+
+static void prvSetupSystemClock(void)
+{
+    volatile uint16_t delay;
+    // Clock 12 MHz
+    SYS_CLK_CFG &= ~(0x0E);
+    SYS_CLK_CFG |= (0x0E & (4 << 1));
+    SYS_CLK_CFG &= ~(0x01);
+    delay = 10000;
+    while(delay--);
+}
+/*-----------------------------------------------------------*/
+
+static void prvToggleOnBoardLED(void)
+{
+    /* If the on board LED is on, turn it off and vice versa. */
+    if(DATAH & ucLED_BIT)
+    {
+        DATAH &= ~ucLED_BIT;
+    }
+    else
+    {
+        DATAH |= ucLED_BIT;
+    }
+}
+/*-----------------------------------------------------------*/
+
+/*
+ * See the documentation at the top of this file.
+ */
+static void vTest(void *pvParameters)
+{
+    /* Just to prevent compiler warnings. */
+    (void) pvParameters;
+
+    /* Cycle for ever, delaying then checking all the other tasks are still
+    operating without error.   The delay period depends on whether an error
+    has ever been detected. */
+    for(;;)
+    {
+        WDT_CTRL = 7;
+		
+        vTaskDelay(1000);
+        
+        prvToggleOnBoardLED();
+    }
+}
+/*-----------------------------------------------------------*/
