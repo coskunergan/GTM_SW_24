@@ -66,7 +66,7 @@
 #include "task.h"
 
 /* Application includes. */
-
+#include "display.h"
 
 /*
  * Setup the Byd microcontroller for its fastest operation.
@@ -86,7 +86,8 @@ static void prvToggleOnBoardLED(void);
 /*
  * See comments at the top of the file for details.
  */
-static void vTest(void *pvParameters);
+static void vWdtClearTask(void *pvParameters);
+static void vDisplayTask(void *pvParameters);
 
 /*-----------------------------------------------------------*/
 
@@ -99,7 +100,9 @@ void main(void)
     LED. */
     prvSetupHardware();
 
-    xTaskCreate(vTest, "Test", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
+    xTaskCreate(vWdtClearTask, "WdtClearTask", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
+
+    xTaskCreate(vDisplayTask, "DisplayTask", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
 
     /* Finally kick off the scheduler.  This function should never return. */
     vTaskStartScheduler();
@@ -130,7 +133,8 @@ static void prvSetupHardware(void)
     IEN1 |= 0x80;
     EA = 1;
 
-    // Led Pin init
+    //Output pin init
+    TRISC = 0;
     TRISH &= ~0x1;
     DATAH &= ~0x1;
 
@@ -167,21 +171,43 @@ static void prvToggleOnBoardLED(void)
 /*
  * See the documentation at the top of this file.
  */
-static void vTest(void *pvParameters)
+static void vWdtClearTask(void *pvParameters)
 {
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    /* Cycle for ever, delaying then checking all the other tasks are still
-    operating without error.   The delay period depends on whether an error
-    has ever been detected. */
     for(;;)
     {
         WDT_CTRL = 7;
 		
-        vTaskDelay(100);
+        vTaskDelay(portTICK_TO_MS(1000));
         
         prvToggleOnBoardLED();
+
+        Display_IconToggle(RED_BAR_5);
+    }
+}
+/*-----------------------------------------------------------*/
+static void vDisplayTask(void *pvParameters)
+{
+    /* Just to prevent compiler warnings. */
+    (void) pvParameters;
+
+    Display_PowerOnTest();
+    
+    for(;;)
+    {        		        
+        vTaskDelay(portTICK_TO_MS(70));
+
+        portENTER_CRITICAL();
+        Display_SendData();
+        portEXIT_CRITICAL();
+        
+        vTaskDelay(portTICK_TO_MS(30));
+        
+        portENTER_CRITICAL();
+        Display_SendCmd();
+        portEXIT_CRITICAL();
     }
 }
 /*-----------------------------------------------------------*/

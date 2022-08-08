@@ -94,6 +94,7 @@ typedef uint32_t TickType_t;
 #define portBYTE_ALIGNMENT			1
 #define portSTACK_GROWTH			( 1 )
 #define portTICK_PERIOD_MS			( ( uint32_t ) 1000 / configTICK_RATE_HZ )
+#define portTICK_TO_MS(x)			( x / portTICK_PERIOD_MS)
 /*-----------------------------------------------------------*/
 
 /* Task utilities. */

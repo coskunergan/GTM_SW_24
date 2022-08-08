@@ -44,6 +44,7 @@ add_definitions(
 file(GLOB PROJECT_SOURCES
 	"Project/Byd/main.c"	    
     "Project/Byd/port.c"
+    "Project/*.c"
     "FreeRTOS-Kernel/portable/MemMang/heap_1.c"	
 	"FreeRTOS-Kernel/tasks.c"
 	"FreeRTOS-Kernel/queue.c"
@@ -52,8 +53,9 @@ file(GLOB PROJECT_SOURCES
 
 include_directories(
     #"C:/SDCC/include"
-    #"C:/SDCC/include/mcs51"
-	"Project/Byd"
+    #"C:/SDCC/include/mcs51"	
+    "Project/Byd"
+    "Project"
 	"FreeRTOS-Kernel/include"
 )
 
