@@ -83,6 +83,10 @@ static void prvSetupHardware(void);
  */
 static void prvToggleOnBoardLED(void);
 
+/*
+ * See comments at the top of the file for details.
+ */
+static void vTest(void *pvParameters);
 
 /*-----------------------------------------------------------*/
 
@@ -127,8 +131,8 @@ static void prvSetupHardware(void)
     EA = 1;
 
     // Led Pin init
-    TRISH &= ~ucLED_BIT;
-    DATAH &= ~ucLED_BIT;
+    TRISH &= ~0x1;
+    DATAH &= ~0x1;
 
     prvSetupSystemClock();
 }
@@ -149,13 +153,13 @@ static void prvSetupSystemClock(void)
 static void prvToggleOnBoardLED(void)
 {
     /* If the on board LED is on, turn it off and vice versa. */
-    if(DATAH & ucLED_BIT)
+    if(DATAH & 0x1)
     {
-        DATAH &= ~ucLED_BIT;
+        DATAH &= ~0x1;
     }
     else
     {
-        DATAH |= ucLED_BIT;
+        DATAH |= 0x1;
     }
 }
 /*-----------------------------------------------------------*/
@@ -175,7 +179,7 @@ static void vTest(void *pvParameters)
     {
         WDT_CTRL = 7;
 		
-        vTaskDelay(1000);
+        vTaskDelay(100);
         
         prvToggleOnBoardLED();
     }
