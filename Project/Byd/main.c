@@ -67,6 +67,7 @@
 
 /* Application includes. */
 #include "display.h"
+#include "ctk_lib.h"
 
 /*
  * Setup the Byd microcontroller for its fastest operation.
@@ -88,6 +89,7 @@ static void prvToggleOnBoardLED(void);
  */
 static void vWdtClearTask(void *pvParameters);
 static void vDisplayTask(void *pvParameters);
+static void vProcces(void *pvParameters);
 
 /*-----------------------------------------------------------*/
 
@@ -102,7 +104,9 @@ void main(void)
 
     xTaskCreate(vWdtClearTask, "WdtClearTask", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
 
-    xTaskCreate(vDisplayTask, "DisplayTask", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
+    xTaskCreate(vDisplayTask, "DispTask", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
+
+    xTaskCreate(vProcces, "Procces", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
 
     /* Finally kick off the scheduler.  This function should never return. */
     vTaskStartScheduler();
@@ -175,7 +179,7 @@ static void vWdtClearTask(void *pvParameters)
 {
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
-
+    
     for(;;)
     {
         WDT_CTRL = 7;
@@ -185,6 +189,7 @@ static void vWdtClearTask(void *pvParameters)
         prvToggleOnBoardLED();
 
         Display_IconToggle(RED_BAR_5);
+        Display_IconToggle(WHITE_BAR_5);        
     }
 }
 /*-----------------------------------------------------------*/
@@ -194,6 +199,7 @@ static void vDisplayTask(void *pvParameters)
     (void) pvParameters;
 
     Display_PowerOnTest();
+    Display_IconToggle(WHITE_BAR_5);
     
     for(;;)
     {        		        
@@ -208,6 +214,19 @@ static void vDisplayTask(void *pvParameters)
         portENTER_CRITICAL();
         Display_SendCmd();
         portEXIT_CRITICAL();
+    }
+}
+/*-----------------------------------------------------------*/
+static void vProcces(void *pvParameters)
+{
+    /* Just to prevent compiler warnings. */
+    (void) pvParameters;
+
+    CTK_Init();
+    
+    for(;;)
+    {        		        
+        vTaskDelay(portTICK_TO_MS(1000));
     }
 }
 /*-----------------------------------------------------------*/

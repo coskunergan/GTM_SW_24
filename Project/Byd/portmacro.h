@@ -36,6 +36,7 @@ void vTimer2ISR(void) interrupt(14) _naked;
 #endif
 
 //void vSerialISR(void) interrupt(17);
+void CTK_ISR() interrupt(12);
 
 
 /*-----------------------------------------------------------
