@@ -16,7 +16,7 @@
 #include "define.h"
 
 #define CH_MAX 				    22  //1~44
-#define SNS_NUM 	 		    1   //SNS_NUM<=CH_MAX//1~44
+#define SNS_NUM 	 		    11  //SNS_NUM<=CH_MAX//1~44
 #define CTK_RESO			    4   //0~7 CTK
 #define CTK_DS				    1   //0:24MHz,1:12MHz,2:6MHz,3:4MHz
 #define CTK_PRS				    62  //63/62-1~1.5~3MHz,61-400K,40-1MHz,16-2MHz,24-1.5MHz,22-1.6MHz,8-3MHz,4-4MHz,0-6MHz
@@ -96,20 +96,20 @@
 #define PUIV47 300
 
 
-#define SCAN_00 21
-#define SCAN_01 28
-#define SCAN_02 27
-#define SCAN_03 26
+#define SCAN_00 34
+#define SCAN_01 33
+#define SCAN_02 31
+#define SCAN_03 30
 
-#define SCAN_04 25
-#define SCAN_05 24
-#define SCAN_06 23
-#define SCAN_07 22
+#define SCAN_04 27
+#define SCAN_05 26
+#define SCAN_06 25
+#define SCAN_07 24
 
-#define SCAN_08 21
-#define SCAN_09 20
-#define SCAN_10 17
-#define SCAN_11 16
+#define SCAN_08 23
+#define SCAN_09 22
+#define SCAN_10 21
+#define SCAN_11 20
 
 #define SCAN_12 11
 #define SCAN_13 10
@@ -265,6 +265,8 @@
 #define CTK_IP_CLR IPL1 &= ~0x20
 
 void CTK_Init(void);
+bool CTK_RunCheck(void);
+void CTK_Procces(void);
 
 #endif
 

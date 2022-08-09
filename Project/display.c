@@ -237,7 +237,7 @@ void Display_PowerOnTest(void)
 
     for(i = 0; i < NUMBER_OF_ICON; i++)
     {
-        Display_IconWrite(i, true); // All icon On
+        Display_IconWrite(i, false); // All icon Off
     }    
 }
 /****************************************************************************/

@@ -179,17 +179,24 @@ static void vWdtClearTask(void *pvParameters)
 {
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
-    
+
+    vTaskDelay(portTICK_TO_MS(100));
+
+    Display_IconWrite(WHITE_PAUSE, true);
+
     for(;;)
-    {
-        WDT_CTRL = 7;
-		
-        vTaskDelay(portTICK_TO_MS(1000));
-        
+    {        
+        vTaskDelay(portTICK_TO_MS(500));
+
+        if(CTK_RunCheck())
+        {
+            WDT_CTRL = 7;
+        }
+
         prvToggleOnBoardLED();
 
-        Display_IconToggle(RED_BAR_5);
-        Display_IconToggle(WHITE_BAR_5);        
+        Display_IconToggle(WHITE_PAUSE);
+        Display_IconToggle(RED_PAUSE);
     }
 }
 /*-----------------------------------------------------------*/
@@ -199,18 +206,17 @@ static void vDisplayTask(void *pvParameters)
     (void) pvParameters;
 
     Display_PowerOnTest();
-    Display_IconToggle(WHITE_BAR_5);
-    
+
     for(;;)
-    {        		        
+    {
         vTaskDelay(portTICK_TO_MS(70));
 
         portENTER_CRITICAL();
         Display_SendData();
         portEXIT_CRITICAL();
-        
+
         vTaskDelay(portTICK_TO_MS(30));
-        
+
         portENTER_CRITICAL();
         Display_SendCmd();
         portEXIT_CRITICAL();
@@ -219,14 +225,25 @@ static void vDisplayTask(void *pvParameters)
 /*-----------------------------------------------------------*/
 static void vProcces(void *pvParameters)
 {
+    extern uint32_t keys_flag_l, keys_flag_h;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
     CTK_Init();
-    
+    Display_IconWrite(WHITE_BAR_6, false);
+
     for(;;)
-    {        		        
-        vTaskDelay(portTICK_TO_MS(1000));
+    {
+        CTK_Procces();
+
+        if(keys_flag_h || keys_flag_l)
+        {
+            Display_IconWrite(RED_BAR_6, true);
+        }
+        else
+        {
+            Display_IconWrite(RED_BAR_6, false);
+        }
     }
 }
 /*-----------------------------------------------------------*/
