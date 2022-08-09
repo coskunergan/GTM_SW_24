@@ -51,7 +51,7 @@
 #define configTICK_RATE_HZ			( ( TickType_t ) 100 )
 #define configMAX_PRIORITIES		( 4 )
 #define configMINIMAL_STACK_SIZE	( ( unsigned short ) 200 - ( unsigned short ) configSTACK_START )
-#define configTOTAL_HEAP_SIZE		( ( size_t ) ( 8 * 256 ) )
+#define configTOTAL_HEAP_SIZE		( ( size_t ) ( 12 * 256 ) )
 #define configMAX_TASK_NAME_LEN		( 8 )
 #define configUSE_TRACE_FACILITY	0
 #define configUSE_16_BIT_TICKS		1

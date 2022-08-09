@@ -58,7 +58,7 @@ typedef enum
     RED_BRIDGE,
     RED_HEAT,
     RED_NO_PAN,
-    RED_TIMER,
+    RED_TIMER_ZONE,
     RED_FUTURE_FONC_1,
     RED_FUTURE_FONC_2,
     RED_TIMER_INC,
@@ -95,7 +95,7 @@ typedef enum
     WHITE_BRIDGE,
     WHITE_HEAT,
     WHITE_NO_PAN,
-    WHITE_TIMER,
+    WHITE_TIMER_ZONE,
     WHITE_FUTURE_FONC_1,
     WHITE_FUTURE_FONC_2,
     WHITE_TIMER_INC,
@@ -199,6 +199,8 @@ void Display_CharacterWrite(DispSel_t disp, Character_t value);
 void Display_IconWrite(IconSel_t icon, bool on_off);
 void Display_IconToggle(IconSel_t icon);
 void Display_ContrastWrite(ChipSel_t sel, uint8_t value);
+void Display_SliderWrite(ChipSel_t sel, uint8_t slider_value, bool on_off);
+void Display_BarWrite(ChipSel_t sel, uint8_t bar_value, bool on_off);
 
 #endif
 

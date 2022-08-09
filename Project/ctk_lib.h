@@ -16,7 +16,7 @@
 #include "define.h"
 
 #define CH_MAX 				    22  //1~44
-#define SNS_NUM 	 		    11  //SNS_NUM<=CH_MAX//1~44
+#define SNS_NUM 	 		    18  //SNS_NUM<=CH_MAX//1~44
 #define CTK_RESO			    4   //0~7 CTK
 #define CTK_DS				    1   //0:24MHz,1:12MHz,2:6MHz,3:4MHz
 #define CTK_PRS				    62  //63/62-1~1.5~3MHz,61-400K,40-1MHz,16-2MHz,24-1.5MHz,22-1.6MHz,8-3MHz,4-4MHz,0-6MHz
@@ -109,15 +109,15 @@
 #define SCAN_08 23
 #define SCAN_09 22
 #define SCAN_10 21
-#define SCAN_11 20
+#define SCAN_11 43
 
-#define SCAN_12 11
+#define SCAN_12 42
 #define SCAN_13 10
 
-#define SCAN_14 10
-#define SCAN_15 10
-#define SCAN_16 18
-#define SCAN_17 19
+#define SCAN_14 11
+#define SCAN_15 20
+#define SCAN_16 17
+#define SCAN_17 16
 #define SCAN_18 20
 #define SCAN_19 21
 

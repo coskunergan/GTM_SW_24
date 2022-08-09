@@ -73,6 +73,8 @@
 
 static SemaphoreHandle_t xKeySemaphore;
 
+static SemaphoreHandle_t xDisplaySemaphore;
+
 static TouchKey_t key_press;
 
 /*
@@ -189,10 +191,6 @@ static void vWdtClearTask(void *pvParameters)
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    vTaskDelay(portTICK_TO_MS(100));
-
-    Display_IconWrite(WHITE_PAUSE, true);
-
     for(;;)
     {
         vTaskDelay(portTICK_TO_MS(500));
@@ -204,8 +202,7 @@ static void vWdtClearTask(void *pvParameters)
 
         prvToggleOnBoardLED();
 
-        Display_IconToggle(WHITE_PAUSE);
-        Display_IconToggle(RED_PAUSE);
+
     }
 }
 /*-----------------------------------------------------------*/
@@ -214,11 +211,13 @@ static void vDisplayTask(void *pvParameters)
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
+    vSemaphoreCreateBinary(xDisplaySemaphore);
+
     Display_PowerOnTest();
 
     for(;;)
     {
-        vTaskDelay(portTICK_TO_MS(70));
+        xSemaphoreTake(xDisplaySemaphore, portTICK_TO_MS(1000));
 
         portENTER_CRITICAL();
         Display_SendData();
@@ -229,6 +228,8 @@ static void vDisplayTask(void *pvParameters)
         portENTER_CRITICAL();
         Display_SendCmd();
         portEXIT_CRITICAL();
+
+        vTaskDelay(portTICK_TO_MS(10));
     }
 }
 /*-----------------------------------------------------------*/
@@ -236,7 +237,7 @@ static void vProcces(void *pvParameters)
 {
     extern uint32_t keys_flag_l, keys_flag_h;
 
-    TouchKey_t key_memory = KEY_UNDEFINED;
+    TouchKey_t key_memory = KEY_UNDEFINE;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
@@ -258,69 +259,120 @@ static void vProcces(void *pvParameters)
 /*-----------------------------------------------------------*/
 static void vKeyRunner(void *pvParameters)
 {
-    TouchKey_t key_press;
+    uint8_t slider_value = 0;
+
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    xKeySemaphore = xSemaphoreCreateBinary();
+    vSemaphoreCreateBinary(xKeySemaphore);
 
-    xSemaphoreGive(xKeySemaphore);
-
-    Display_IconWrite(WHITE_BAR_6, false);
+    Display_IconWrite(WHITE_POWER, true);
+    Display_IconWrite(WHITE_PAUSE, true);
+    Display_IconWrite(WHITE_LOCK, true);
+    Display_IconWrite(WHITE_TIMER_ZONE, true);
+    Display_IconWrite(WHITE_WARM_MIN, true);
+    Display_IconWrite(WHITE_WARM_MID, true);
+    Display_IconWrite(WHITE_WARM_MAX, true);
 
     for(;;)
     {
-        if(xSemaphoreTake(xKeySemaphore, 0xFFFF) == pdPASS)
+        if(xSemaphoreTake(xKeySemaphore, portMAX_DELAY) == pdPASS)
         {
-            switch(key_press)
+            if((key_press >= KEY_SLIDER_0) && (key_press <= KEY_SLIDER_P))
             {
-                case KEY_SLIDER_0:
-                    Display_IconWrite(RED_BAR_0, true);
-                    break;
-                case KEY_SLIDER_1:
-                    Display_IconWrite(RED_BAR_1, true);
-                    break;
-                case KEY_SLIDER_2:
-                    Display_IconWrite(RED_BAR_2, true);
-                    break;
-                case KEY_SLIDER_3:
-                    Display_IconWrite(RED_BAR_3, true);
-                    break;
-                case KEY_SLIDER_4:
-                    Display_IconWrite(RED_BAR_4, true);
-                    break;
-                case KEY_SLIDER_5:
-                    Display_IconWrite(RED_BAR_5, true);
-                    break;
-                case KEY_SLIDER_6:
-                    Display_IconWrite(RED_BAR_6, true);
-                    break;
-                case KEY_SLIDER_7:
-                    Display_IconWrite(RED_BAR_7, true);
-                    break;
-                case KEY_SLIDER_8:
-                    Display_IconWrite(RED_BAR_8, true);
-                    break;
-                case KEY_SLIDER_9:
-                    Display_IconWrite(RED_BAR_9, true);
-                    break;
-                case KEY_SLIDER_P:
-                    Display_IconWrite(RED_BAR_P, true);
-                    break;
-                default:
-                    Display_IconWrite(RED_BAR_0, false);
-                    Display_IconWrite(RED_BAR_1, false);
-                    Display_IconWrite(RED_BAR_2, false);
-                    Display_IconWrite(RED_BAR_3, false);
-                    Display_IconWrite(RED_BAR_4, false);
-                    Display_IconWrite(RED_BAR_5, false);
-                    Display_IconWrite(RED_BAR_6, false);
-                    Display_IconWrite(RED_BAR_7, false);
-                    Display_IconWrite(RED_BAR_8, false);
-                    Display_IconWrite(RED_BAR_9, false);
-                    Display_IconWrite(RED_BAR_P, false);
-                    break;
+                slider_value = key_press - KEY_SLIDER_0;
+
+                Display_BarWrite(CHIP_WHITE, 10, true);
+                Display_BarWrite(CHIP_RED, 10, false);
+                Display_SliderWrite(CHIP_WHITE, 10, true);
+                Display_SliderWrite(CHIP_WHITE, slider_value, false);
+                Display_SliderWrite(CHIP_RED, slider_value, true);
+                switch(slider_value)
+                {
+                    case 0:
+                        Display_IconWrite(RED_BAR_0, true);
+                        Display_IconWrite(WHITE_BAR_0, false);
+                        break;
+                    case 1:
+                        Display_IconWrite(RED_BAR_1, true);
+                        Display_IconWrite(WHITE_BAR_1, false);
+                        break;
+                    case 2:
+                        Display_IconWrite(RED_BAR_2, true);
+                        Display_IconWrite(WHITE_BAR_2, false);
+                        break;
+                    case 3:
+                        Display_IconWrite(RED_BAR_3, true);
+                        Display_IconWrite(WHITE_BAR_3, false);
+                        break;
+                    case 4:
+                        Display_IconWrite(RED_BAR_4, true);
+                        Display_IconWrite(WHITE_BAR_4, false);
+                        break;
+                    case 5:
+                        Display_IconWrite(RED_BAR_5, true);
+                        Display_IconWrite(WHITE_BAR_5, false);
+                        break;
+                    case 6:
+                        Display_IconWrite(RED_BAR_6, true);
+                        Display_IconWrite(WHITE_BAR_6, false);
+                        break;
+                    case 7:
+                        Display_IconWrite(RED_BAR_7, true);
+                        Display_IconWrite(WHITE_BAR_7, false);
+                        break;
+                    case 8:
+                        Display_IconWrite(RED_BAR_8, true);
+                        Display_IconWrite(WHITE_BAR_8, false);
+                        break;
+                    case 9:
+                        Display_IconWrite(RED_BAR_9, true);
+                        Display_IconWrite(WHITE_BAR_9, false);
+                        break;
+                    case 10:
+                        Display_IconWrite(RED_BAR_P, true);
+                        Display_IconWrite(WHITE_BAR_P, false);
+                        break;
+                    default:
+                        break;
+                }
             }
+            else if(key_press == KEY_POWER)
+            {
+                Display_IconToggle(WHITE_POWER);
+                Display_IconToggle(RED_POWER);
+            }
+            else if(key_press == KEY_PAUSE)
+            {
+                Display_IconToggle(RED_PAUSE);
+                Display_IconToggle(WHITE_PAUSE);
+            }
+            else if(key_press == KEY_LOCK)
+            {
+                Display_IconToggle(RED_LOCK);
+                Display_IconToggle(WHITE_LOCK);
+            }
+            else if(key_press == KEY_TIMER_ZONE)
+            {
+                Display_IconToggle(RED_TIMER_ZONE);
+                Display_IconToggle(WHITE_TIMER_ZONE);
+            }
+            else if(key_press == KEY_WARM_MIN)
+            {
+                Display_IconToggle(RED_WARM_MIN);
+                Display_IconToggle(WHITE_WARM_MIN);
+            }
+            else if(key_press == KEY_WARM_MID)
+            {
+                Display_IconToggle(RED_WARM_MID);
+                Display_IconToggle(WHITE_WARM_MID);
+            }
+            else if(key_press == KEY_WARM_MAX)
+            {
+                Display_IconToggle(RED_WARM_MAX);
+                Display_IconToggle(WHITE_WARM_MAX);
+            }                                 
+            xSemaphoreGive(xDisplaySemaphore);
         }
     }
 }

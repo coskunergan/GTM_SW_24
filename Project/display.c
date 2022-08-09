@@ -238,7 +238,7 @@ void Display_PowerOnTest(void)
     for(i = 0; i < NUMBER_OF_ICON; i++)
     {
         Display_IconWrite(i, false); // All icon Off
-    }    
+    }
 }
 /****************************************************************************/
 void Display_CharacterWrite(DispSel_t disp, Character_t value)
@@ -282,6 +282,108 @@ void Display_ContrastWrite(ChipSel_t sel, uint8_t value)
         DisplayCmdBuffer[1][sel] &= ~0x1;
     }
     CalcParityBit(&DisplayCmdBuffer[1][sel]);
+}
+/****************************************************************************/
+void Display_SliderWrite(ChipSel_t sel, uint8_t slider_value, bool on_off)
+{
+    uint8_t i, j;
+    uint8_t chip;
+    uint8_t index;
+    uint8_t bits;
+    if(sel == CHIP_RED)
+    {
+        i = RED_SLIDER_0;
+        j = RED_SLIDER_P;
+        chip = icon_table[RED_SLIDER_0].bits.chip;
+        slider_value += i;
+    }
+    else
+    {
+        i = WHITE_SLIDER_0;
+        j = WHITE_SLIDER_P;
+        chip = icon_table[WHITE_SLIDER_P].bits.chip;
+        slider_value += i;
+    }
+    for(; i <= j; i++)
+    {
+        index = icon_table[i].bits.index;
+        bits = icon_table[i].bits.bits;
+
+        if(slider_value >= i)
+        {
+            if(on_off)
+            {
+                DisplayVideoBuffer[index][chip] |= (1 << bits);
+            }
+            else
+            {
+                DisplayVideoBuffer[index][chip] &= ~(1 << bits);
+            }
+        }
+        else
+        {
+            if(on_off)
+            {
+                DisplayVideoBuffer[index][chip] &= ~(1 << bits);
+            }
+            else
+            {
+                DisplayVideoBuffer[index][chip] |= (1 << bits);
+            }
+        }
+        CalcParityBit(&DisplayVideoBuffer[index][chip]);
+    }
+}
+/****************************************************************************/
+void Display_BarWrite(ChipSel_t sel, uint8_t bar_value, bool on_off)
+{
+    uint8_t i, j;
+    uint8_t chip;
+    uint8_t index;
+    uint8_t bits;
+    if(sel == CHIP_RED)
+    {
+        i = RED_BAR_0;
+        j = RED_BAR_P;
+        chip = icon_table[RED_BAR_0].bits.chip;
+        bar_value += i;
+    }
+    else
+    {
+        i = WHITE_BAR_0;
+        j = WHITE_BAR_P;
+        chip = icon_table[WHITE_BAR_P].bits.chip;
+        bar_value += i;
+    }
+    for(; i <= j; i++)
+    {
+        index = icon_table[i].bits.index;
+        bits = icon_table[i].bits.bits;
+
+        if(bar_value >= i)
+        {
+            if(on_off)
+            {
+                DisplayVideoBuffer[index][chip] |= (1 << bits);
+            }
+            else
+            {
+                DisplayVideoBuffer[index][chip] &= ~(1 << bits);
+            }
+        }
+        else
+        {
+            if(on_off)
+            {
+                DisplayVideoBuffer[index][chip] &= ~(1 << bits);
+            }
+            else
+            {
+                DisplayVideoBuffer[index][chip] |= (1 << bits);
+            }
+        }
+        CalcParityBit(&DisplayVideoBuffer[index][chip]);
+    }
 }
 /****************************************************************************/
 /****************************************************************************/
