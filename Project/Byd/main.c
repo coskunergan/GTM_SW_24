@@ -64,10 +64,16 @@
 /* Scheduler includes. */
 #include "FreeRTOS.h"
 #include "task.h"
+#include "semphr.h"
 
 /* Application includes. */
 #include "display.h"
 #include "ctk_lib.h"
+#include "key_handler.h"
+
+static SemaphoreHandle_t xKeySemaphore;
+
+static TouchKey_t key_press;
 
 /*
  * Setup the Byd microcontroller for its fastest operation.
@@ -90,6 +96,7 @@ static void prvToggleOnBoardLED(void);
 static void vWdtClearTask(void *pvParameters);
 static void vDisplayTask(void *pvParameters);
 static void vProcces(void *pvParameters);
+static void vKeyRunner(void *pvParameters);
 
 /*-----------------------------------------------------------*/
 
@@ -107,6 +114,8 @@ void main(void)
     xTaskCreate(vDisplayTask, "DispTask", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
 
     xTaskCreate(vProcces, "Procces", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
+
+    xTaskCreate(vKeyRunner, "KeyRunner", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
 
     /* Finally kick off the scheduler.  This function should never return. */
     vTaskStartScheduler();
@@ -185,7 +194,7 @@ static void vWdtClearTask(void *pvParameters)
     Display_IconWrite(WHITE_PAUSE, true);
 
     for(;;)
-    {        
+    {
         vTaskDelay(portTICK_TO_MS(500));
 
         if(CTK_RunCheck())
@@ -226,23 +235,92 @@ static void vDisplayTask(void *pvParameters)
 static void vProcces(void *pvParameters)
 {
     extern uint32_t keys_flag_l, keys_flag_h;
+
+    TouchKey_t key_memory = KEY_UNDEFINED;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
     CTK_Init();
-    Display_IconWrite(WHITE_BAR_6, false);
 
     for(;;)
     {
         CTK_Procces();
 
-        if(keys_flag_h || keys_flag_l)
+        key_press = Get_Key_Table((uint64_t)((uint64_t)keys_flag_h << 32) | keys_flag_l);
+
+        if(key_memory != key_press)
         {
-            Display_IconWrite(RED_BAR_6, true);
+            key_memory = key_press;
+            xSemaphoreGive(xKeySemaphore);
         }
-        else
+    }
+}
+/*-----------------------------------------------------------*/
+static void vKeyRunner(void *pvParameters)
+{
+    TouchKey_t key_press;
+    /* Just to prevent compiler warnings. */
+    (void) pvParameters;
+
+    xKeySemaphore = xSemaphoreCreateBinary();
+
+    xSemaphoreGive(xKeySemaphore);
+
+    Display_IconWrite(WHITE_BAR_6, false);
+
+    for(;;)
+    {
+        if(xSemaphoreTake(xKeySemaphore, 0xFFFF) == pdPASS)
         {
-            Display_IconWrite(RED_BAR_6, false);
+            switch(key_press)
+            {
+                case KEY_SLIDER_0:
+                    Display_IconWrite(RED_BAR_0, true);
+                    break;
+                case KEY_SLIDER_1:
+                    Display_IconWrite(RED_BAR_1, true);
+                    break;
+                case KEY_SLIDER_2:
+                    Display_IconWrite(RED_BAR_2, true);
+                    break;
+                case KEY_SLIDER_3:
+                    Display_IconWrite(RED_BAR_3, true);
+                    break;
+                case KEY_SLIDER_4:
+                    Display_IconWrite(RED_BAR_4, true);
+                    break;
+                case KEY_SLIDER_5:
+                    Display_IconWrite(RED_BAR_5, true);
+                    break;
+                case KEY_SLIDER_6:
+                    Display_IconWrite(RED_BAR_6, true);
+                    break;
+                case KEY_SLIDER_7:
+                    Display_IconWrite(RED_BAR_7, true);
+                    break;
+                case KEY_SLIDER_8:
+                    Display_IconWrite(RED_BAR_8, true);
+                    break;
+                case KEY_SLIDER_9:
+                    Display_IconWrite(RED_BAR_9, true);
+                    break;
+                case KEY_SLIDER_P:
+                    Display_IconWrite(RED_BAR_P, true);
+                    break;
+                default:
+                    Display_IconWrite(RED_BAR_0, false);
+                    Display_IconWrite(RED_BAR_1, false);
+                    Display_IconWrite(RED_BAR_2, false);
+                    Display_IconWrite(RED_BAR_3, false);
+                    Display_IconWrite(RED_BAR_4, false);
+                    Display_IconWrite(RED_BAR_5, false);
+                    Display_IconWrite(RED_BAR_6, false);
+                    Display_IconWrite(RED_BAR_7, false);
+                    Display_IconWrite(RED_BAR_8, false);
+                    Display_IconWrite(RED_BAR_9, false);
+                    Display_IconWrite(RED_BAR_P, false);
+                    break;
+            }
         }
     }
 }
