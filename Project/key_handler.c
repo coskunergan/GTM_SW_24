@@ -65,7 +65,7 @@ const TouchKey_t TouchKey_Table[] =
 /****************************************************************************/
 TouchKey_t Get_Key_Table(uint64_t key_binary)
 {
-    TouchKey_t key_value = KEY_FAIL;
+    TouchKey_t key_value = KEY_RELEASE;
     uint8_t i, j = 0;
 
     for(i = 0; i < 47; i++)

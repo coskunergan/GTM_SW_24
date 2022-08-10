@@ -75,7 +75,111 @@ static SemaphoreHandle_t xKeySemaphore;
 
 static SemaphoreHandle_t xDisplaySemaphore;
 
+static SemaphoreHandle_t xBuzzerSemaphore;
+
 static TouchKey_t key_press;
+
+static uint8_t key_long_press_count;
+
+typedef struct
+{
+    uint8_t freq;
+    uint8_t on_time;
+    uint8_t off_time;
+} BuzzerTone_t;
+
+const BuzzerTone_t power_up_tone[] =
+{
+    [0].freq = 20,
+    [0].on_time = 50,
+    [0].off_time = 50,
+    [1].freq = 15,
+    [1].on_time = 50,
+    [1].off_time = 50,
+    [2].freq = 12,
+    [2].on_time = 100,
+    [2].off_time = 100,
+    [3].freq = 0
+};
+const BuzzerTone_t power_down_tone[] =
+{
+    [0].freq = 12,
+    [0].on_time = 50,
+    [0].off_time = 50,
+    [1].freq = 15,
+    [1].on_time = 50,
+    [1].off_time = 50,
+    [2].freq = 20,
+    [2].on_time = 100,
+    [2].off_time = 100,
+    [3].freq = 0,
+};
+
+const BuzzerTone_t restart_tone[] =
+{
+    [0].freq = 15,
+    [0].on_time = 100,
+    [0].off_time = 100,
+    [1].freq = 15,
+    [1].on_time = 100,
+    [1].off_time = 100,
+    [2].freq = 15,
+    [2].on_time = 100,
+    [2].off_time = 100,
+    [3].freq = 0,
+};
+
+const BuzzerTone_t lock_tone[] =
+{
+    [0].freq = 35,
+    [0].on_time = 30,
+    [0].off_time = 50,
+    [1].freq = 35,
+    [1].on_time = 30,
+    [1].off_time = 50,
+    [2].freq = 25,
+    [2].on_time = 300,
+    [2].off_time = 100,
+    [3].freq = 0,
+};
+
+const BuzzerTone_t pause_tone[] =
+{
+    [0].freq = 15,
+    [0].on_time = 40,
+    [0].off_time = 80,
+    [1].freq = 15,
+    [1].on_time = 40,
+    [1].off_time = 80,
+    [2].freq = 0,
+};
+
+const BuzzerTone_t beep_tone[] =
+{
+    [0].freq = 15,
+    [0].on_time = 50,
+    [0].off_time = 0,
+    [1].freq = 0
+};
+
+typedef struct
+{
+    const BuzzerTone_t *ptr;
+} Struct_ToneTable_t;
+
+typedef enum
+{
+    TONE_POWER_UP = 0,
+    TONE_POWER_DOWN,
+    TONE_RESTART,
+    TONE_LOCK,
+    TONE_PAUSE,
+    TONE_BEEP,
+    TONE_FAILURE,
+    TONE_SUCCESS
+} Tone_t;
+
+static Tone_t sel_tone;
 
 /*
  * Setup the Byd microcontroller for its fastest operation.
@@ -99,6 +203,7 @@ static void vWdtClearTask(void *pvParameters);
 static void vDisplayTask(void *pvParameters);
 static void vProcces(void *pvParameters);
 static void vKeyRunner(void *pvParameters);
+static void vBuzzer(void *pvParameters);
 
 /*-----------------------------------------------------------*/
 
@@ -118,6 +223,8 @@ void main(void)
     xTaskCreate(vProcces, "Procces", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
 
     xTaskCreate(vKeyRunner, "KeyRunner", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
+
+    xTaskCreate(vBuzzer, "Buzzer", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
 
     /* Finally kick off the scheduler.  This function should never return. */
     vTaskStartScheduler();
@@ -150,8 +257,10 @@ static void prvSetupHardware(void)
 
     //Output pin init
     TRISC = 0;
+    TRISE = 0;
     TRISH &= ~0x1;
     DATAH &= ~0x1;
+    TRISA &= ~0x1;
 
     prvSetupSystemClock();
 }
@@ -202,7 +311,7 @@ static void vWdtClearTask(void *pvParameters)
 
         prvToggleOnBoardLED();
 
-
+        key_long_press_count++;
     }
 }
 /*-----------------------------------------------------------*/
@@ -238,11 +347,15 @@ static void vProcces(void *pvParameters)
 {
     extern uint32_t keys_flag_l, keys_flag_h;
 
+    uint8_t temp_count;
+
     TouchKey_t key_memory = KEY_UNDEFINE;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
     CTK_Init();
+
+    key_long_press_count = 0;
 
     for(;;)
     {
@@ -250,8 +363,41 @@ static void vProcces(void *pvParameters)
 
         key_press = Get_Key_Table((uint64_t)((uint64_t)keys_flag_h << 32) | keys_flag_l);
 
+        if(key_press == KEY_RELEASE)
+        {
+            key_long_press_count = 0;
+        }
+        else if(key_long_press_count > KEY_LONG_PRESS_COUNT_LIMIT)
+        {
+            switch(key_press)
+            {
+                case KEY_POWER:
+                    key_press = KEY_POWER_LONG;
+                    break;
+                case KEY_LOCK:
+                    key_press = KEY_LOCK_LONG;
+                    break;
+                case KEY_TIMER_INC:
+                    key_press = KEY_TIMER_INC_LONG;
+                    if(temp_count != key_long_press_count)
+                    {
+                        key_memory = KEY_RELEASE;
+                    }
+                    break;
+                case KEY_TIMER_DEC:
+                    key_press = KEY_TIMER_DEC_LONG;
+                    if(temp_count != key_long_press_count)
+                    {
+                        key_memory = KEY_RELEASE;
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
         if(key_memory != key_press)
         {
+            temp_count = key_long_press_count;
             key_memory = key_press;
             xSemaphoreGive(xKeySemaphore);
         }
@@ -261,137 +407,310 @@ static void vProcces(void *pvParameters)
 static void vKeyRunner(void *pvParameters)
 {
     uint8_t slider_value = 0;
+    uint8_t display_value = 0;
+    bool power_state = false;
 
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
     vSemaphoreCreateBinary(xKeySemaphore);
 
+#ifdef MASTER_BOARD_ACTIVE
+    PE1 = PE2 = 0;
     Display_IconWrite(WHITE_POWER, true);
-    Display_IconWrite(WHITE_PAUSE, true);
-    Display_IconWrite(WHITE_LOCK, true);
+#else
     Display_IconWrite(WHITE_TIMER_ZONE, true);
     Display_IconWrite(WHITE_WARM_MIN, true);
     Display_IconWrite(WHITE_WARM_MID, true);
     Display_IconWrite(WHITE_WARM_MAX, true);
-    Display_IconWrite(WHITE_TIMER_INC, true);
-    Display_IconWrite(WHITE_TIMER_MINDER, true);
-    Display_IconWrite(WHITE_TIMER_DEC, true);
-
+    Display_BarWrite(CHIP_WHITE, 10, true);
+    Display_SliderWrite(CHIP_WHITE, 10, true);
+#endif
     for(;;)
     {
         if(xSemaphoreTake(xKeySemaphore, portMAX_DELAY) == pdPASS)
         {
-            if((key_press >= KEY_SLIDER_0) && (key_press <= KEY_SLIDER_P))
+#ifdef MASTER_BOARD_ACTIVE
+            if(key_press == KEY_POWER_LONG)
             {
-                slider_value = key_press - KEY_SLIDER_0;
-
-                Display_BarWrite(CHIP_WHITE, 10, true);
-                Display_BarWrite(CHIP_RED, 10, false);
-                Display_SliderWrite(CHIP_WHITE, 10, true);
-                Display_SliderWrite(CHIP_WHITE, slider_value, false);
-                Display_SliderWrite(CHIP_RED, slider_value, true);
-                switch(slider_value)
+                if(power_state == false)
                 {
-                    case 0:
-                        Display_IconWrite(RED_BAR_0, true);
-                        Display_IconWrite(WHITE_BAR_0, false);
-                        break;
-                    case 1:
-                        Display_IconWrite(RED_BAR_1, true);
-                        Display_IconWrite(WHITE_BAR_1, false);
-                        break;
-                    case 2:
-                        Display_IconWrite(RED_BAR_2, true);
-                        Display_IconWrite(WHITE_BAR_2, false);
-                        break;
-                    case 3:
-                        Display_IconWrite(RED_BAR_3, true);
-                        Display_IconWrite(WHITE_BAR_3, false);
-                        break;
-                    case 4:
-                        Display_IconWrite(RED_BAR_4, true);
-                        Display_IconWrite(WHITE_BAR_4, false);
-                        break;
-                    case 5:
-                        Display_IconWrite(RED_BAR_5, true);
-                        Display_IconWrite(WHITE_BAR_5, false);
-                        break;
-                    case 6:
-                        Display_IconWrite(RED_BAR_6, true);
-                        Display_IconWrite(WHITE_BAR_6, false);
-                        break;
-                    case 7:
-                        Display_IconWrite(RED_BAR_7, true);
-                        Display_IconWrite(WHITE_BAR_7, false);
-                        break;
-                    case 8:
-                        Display_IconWrite(RED_BAR_8, true);
-                        Display_IconWrite(WHITE_BAR_8, false);
-                        break;
-                    case 9:
-                        Display_IconWrite(RED_BAR_9, true);
-                        Display_IconWrite(WHITE_BAR_9, false);
-                        break;
-                    case 10:
-                        Display_IconWrite(RED_BAR_P, true);
-                        Display_IconWrite(WHITE_BAR_P, false);
-                        break;
-                    default:
-                        break;
+                    power_state = true;
+                    PE1 = PE2 = 1;
+                    Display_IconWrite(WHITE_POWER, false);
+                    Display_IconWrite(WHITE_PAUSE, true);
+                    Display_IconWrite(WHITE_LOCK, true);
+                    Display_IconWrite(WHITE_TIMER_ZONE, true);
+                    Display_IconWrite(WHITE_WARM_MIN, true);
+                    Display_IconWrite(WHITE_WARM_MID, true);
+                    Display_IconWrite(WHITE_WARM_MAX, true);
+                    Display_IconWrite(WHITE_TIMER_INC, true);
+                    Display_IconWrite(WHITE_TIMER_MINDER, true);
+                    Display_IconWrite(WHITE_TIMER_DEC, true);
+                    Display_BarWrite(CHIP_WHITE, 10, true);
+                    Display_SliderWrite(CHIP_WHITE, 10, true);
+
+                    Display_IconWrite(RED_POWER, true);
+                    Display_IconWrite(RED_PAUSE, false);
+                    Display_IconWrite(RED_LOCK, false);
+                    Display_IconWrite(RED_TIMER_ZONE, false);
+                    Display_IconWrite(RED_WARM_MIN, false);
+                    Display_IconWrite(RED_WARM_MID, false);
+                    Display_IconWrite(RED_WARM_MAX, false);
+                    Display_IconWrite(RED_TIMER_INC, false);
+                    Display_IconWrite(RED_TIMER_MINDER, false);
+                    Display_IconWrite(RED_TIMER_DEC, false);
+                    Display_BarWrite(CHIP_RED, 10, false);
+                    Display_SliderWrite(CHIP_RED, 10, false);
+                    sel_tone = TONE_POWER_UP;
+                    xSemaphoreGive(xBuzzerSemaphore);
                 }
             }
             else if(key_press == KEY_POWER)
             {
-                Display_IconToggle(WHITE_POWER);
-                Display_IconToggle(RED_POWER);
+                if(power_state == true)
+                {
+                    power_state = false;
+                    PE1 = PE2 = 0;
+                    Display_IconWrite(WHITE_POWER, true);
+                    Display_IconWrite(WHITE_PAUSE, false);
+                    Display_IconWrite(WHITE_LOCK, false);
+                    Display_IconWrite(WHITE_TIMER_ZONE, false);
+                    Display_IconWrite(WHITE_WARM_MIN, false);
+                    Display_IconWrite(WHITE_WARM_MID, false);
+                    Display_IconWrite(WHITE_WARM_MAX, false);
+                    Display_IconWrite(WHITE_TIMER_INC, false);
+                    Display_IconWrite(WHITE_TIMER_MINDER, false);
+                    Display_IconWrite(WHITE_TIMER_DEC, false);
+                    Display_BarWrite(CHIP_WHITE, 10, false);
+                    Display_SliderWrite(CHIP_WHITE, 10, false);
+
+                    Display_IconWrite(RED_POWER, false);
+                    Display_IconWrite(RED_PAUSE, false);
+                    Display_IconWrite(RED_LOCK, false);
+                    Display_IconWrite(RED_TIMER_ZONE, false);
+                    Display_IconWrite(RED_WARM_MIN, false);
+                    Display_IconWrite(RED_WARM_MID, false);
+                    Display_IconWrite(RED_WARM_MAX, false);
+                    Display_IconWrite(RED_TIMER_INC, false);
+                    Display_IconWrite(RED_TIMER_MINDER, false);
+                    Display_IconWrite(RED_TIMER_DEC, false);
+                    Display_BarWrite(CHIP_RED, 10, false);
+                    Display_SliderWrite(CHIP_RED, 10, false);
+                    Display_CharacterWrite(DISP_LOW, _NULL);
+                    Display_CharacterWrite(DISP_HIGH, _NULL);
+                    display_value = 0;
+                    sel_tone = TONE_POWER_DOWN;
+                    xSemaphoreGive(xBuzzerSemaphore);
+                }
             }
-            else if(key_press == KEY_PAUSE)
+            if(power_state)
+#endif
             {
-                Display_IconToggle(RED_PAUSE);
-                Display_IconToggle(WHITE_PAUSE);
+                if((key_press >= KEY_SLIDER_0) && (key_press <= KEY_SLIDER_P))
+                {
+                    slider_value = key_press - KEY_SLIDER_0;
+
+                    Display_BarWrite(CHIP_WHITE, 10, true);
+                    Display_BarWrite(CHIP_RED, 10, false);
+                    Display_SliderWrite(CHIP_WHITE, 10, true);
+                    Display_SliderWrite(CHIP_WHITE, slider_value, false);
+                    Display_SliderWrite(CHIP_RED, slider_value, true);
+                    switch(slider_value)
+                    {
+                        case 0:
+                            Display_IconWrite(RED_BAR_0, true);
+                            Display_IconWrite(WHITE_BAR_0, false);
+                            break;
+                        case 1:
+                            Display_IconWrite(RED_BAR_1, true);
+                            Display_IconWrite(WHITE_BAR_1, false);
+                            break;
+                        case 2:
+                            Display_IconWrite(RED_BAR_2, true);
+                            Display_IconWrite(WHITE_BAR_2, false);
+                            break;
+                        case 3:
+                            Display_IconWrite(RED_BAR_3, true);
+                            Display_IconWrite(WHITE_BAR_3, false);
+                            break;
+                        case 4:
+                            Display_IconWrite(RED_BAR_4, true);
+                            Display_IconWrite(WHITE_BAR_4, false);
+                            break;
+                        case 5:
+                            Display_IconWrite(RED_BAR_5, true);
+                            Display_IconWrite(WHITE_BAR_5, false);
+                            break;
+                        case 6:
+                            Display_IconWrite(RED_BAR_6, true);
+                            Display_IconWrite(WHITE_BAR_6, false);
+                            break;
+                        case 7:
+                            Display_IconWrite(RED_BAR_7, true);
+                            Display_IconWrite(WHITE_BAR_7, false);
+                            break;
+                        case 8:
+                            Display_IconWrite(RED_BAR_8, true);
+                            Display_IconWrite(WHITE_BAR_8, false);
+                            break;
+                        case 9:
+                            Display_IconWrite(RED_BAR_9, true);
+                            Display_IconWrite(WHITE_BAR_9, false);
+                            break;
+                        case 10:
+                            Display_IconWrite(RED_BAR_P, true);
+                            Display_IconWrite(WHITE_BAR_P, false);
+                            break;
+                        default:
+                            break;
+                    }
+                }
+                else if(key_press == KEY_PAUSE)
+                {
+                    Display_IconToggle(RED_PAUSE);
+                    Display_IconToggle(WHITE_PAUSE);
+                    sel_tone = TONE_PAUSE;
+                    xSemaphoreGive(xBuzzerSemaphore);
+                }
+                else if(key_press == KEY_LOCK_LONG)
+                {
+                    Display_IconToggle(RED_LOCK);
+                    Display_IconToggle(WHITE_LOCK);
+                    sel_tone = TONE_LOCK;
+                    xSemaphoreGive(xBuzzerSemaphore);
+                }
+                else if(key_press == KEY_TIMER_ZONE)
+                {
+                    Display_IconToggle(RED_TIMER_ZONE);
+                    Display_IconToggle(WHITE_TIMER_ZONE);
+                }
+                else if(key_press == KEY_WARM_MIN)
+                {
+                    Display_IconToggle(RED_WARM_MIN);
+                    Display_IconToggle(WHITE_WARM_MIN);
+                }
+                else if(key_press == KEY_WARM_MID)
+                {
+                    Display_IconToggle(RED_WARM_MID);
+                    Display_IconToggle(WHITE_WARM_MID);
+                }
+                else if(key_press == KEY_WARM_MAX)
+                {
+                    Display_IconToggle(RED_WARM_MAX);
+                    Display_IconToggle(WHITE_WARM_MAX);
+                }
+                else if(key_press == KEY_TIMER_INC)
+                {
+                    if(display_value < 99)
+                    {
+                        display_value++;
+                    }
+                    Display_CharacterWrite(DISP_LOW, display_value % 10);
+                    Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
+                    Display_IconToggle(RED_TIMER_INC);
+                    Display_IconToggle(WHITE_TIMER_INC);
+                    sel_tone = TONE_BEEP;
+                    xSemaphoreGive(xBuzzerSemaphore);
+                }
+                else if(key_press == KEY_TIMER_INC_LONG)
+                {
+                    if(display_value <= 89)
+                    {
+                        display_value += 10;
+                    }
+                    else
+                    {
+                        display_value = 99;
+                    }
+                    Display_CharacterWrite(DISP_LOW, display_value % 10);
+                    Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
+                    Display_IconToggle(RED_TIMER_INC);
+                    Display_IconToggle(WHITE_TIMER_INC);
+                    sel_tone = TONE_BEEP;
+                    xSemaphoreGive(xBuzzerSemaphore);
+                }
+                else if(key_press == KEY_TIMER_MINDER)
+                {
+                    display_value = 10;
+                    Display_CharacterWrite(DISP_LOW, display_value % 10);
+                    Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
+                    Display_IconToggle(RED_TIMER_MINDER);
+                    Display_IconToggle(WHITE_TIMER_MINDER);
+                    sel_tone = TONE_BEEP;
+                    xSemaphoreGive(xBuzzerSemaphore);
+                }
+                else if(key_press == KEY_TIMER_DEC)
+                {
+                    if(display_value)
+                    {
+                        display_value--;
+                    }
+                    Display_CharacterWrite(DISP_LOW, display_value % 10);
+                    Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
+                    Display_IconToggle(RED_TIMER_DEC);
+                    Display_IconToggle(WHITE_TIMER_DEC);
+                    sel_tone = TONE_BEEP;
+                    xSemaphoreGive(xBuzzerSemaphore);
+                }
+                else if(key_press == KEY_TIMER_DEC_LONG)
+                {
+                    if(display_value >= 10)
+                    {
+                        display_value -= 10;
+                    }
+                    else
+                    {
+                        display_value = 0;
+                    }
+                    Display_CharacterWrite(DISP_LOW, display_value % 10);
+                    Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
+                    Display_IconToggle(RED_TIMER_DEC);
+                    Display_IconToggle(WHITE_TIMER_DEC);
+                    sel_tone = TONE_BEEP;
+                    xSemaphoreGive(xBuzzerSemaphore);
+                }
             }
-            else if(key_press == KEY_LOCK)
-            {
-                Display_IconToggle(RED_LOCK);
-                Display_IconToggle(WHITE_LOCK);
-            }
-            else if(key_press == KEY_TIMER_ZONE)
-            {
-                Display_IconToggle(RED_TIMER_ZONE);
-                Display_IconToggle(WHITE_TIMER_ZONE);
-            }
-            else if(key_press == KEY_WARM_MIN)
-            {
-                Display_IconToggle(RED_WARM_MIN);
-                Display_IconToggle(WHITE_WARM_MIN);
-            }
-            else if(key_press == KEY_WARM_MID)
-            {
-                Display_IconToggle(RED_WARM_MID);
-                Display_IconToggle(WHITE_WARM_MID);
-            }
-            else if(key_press == KEY_WARM_MAX)
-            {
-                Display_IconToggle(RED_WARM_MAX);
-                Display_IconToggle(WHITE_WARM_MAX);
-            }       
-            else if(key_press == KEY_TIMER_INC)
-            {
-                Display_IconToggle(RED_TIMER_INC);
-                Display_IconToggle(WHITE_TIMER_INC);
-            }   
-            else if(key_press == KEY_TIMER_MINDER)
-            {
-                Display_IconToggle(RED_TIMER_MINDER);
-                Display_IconToggle(WHITE_TIMER_MINDER);
-            }   
-            else if(key_press == KEY_TIMER_DEC)
-            {
-                Display_IconToggle(RED_TIMER_DEC);
-                Display_IconToggle(WHITE_TIMER_DEC);
-            }                                                                 
             xSemaphoreGive(xDisplaySemaphore);
+        }
+    }
+}
+/*-----------------------------------------------------------*/
+
+static void vBuzzer(void *pvParameters)
+{
+    uint8_t step;
+
+    Struct_ToneTable_t tone_struct[] =
+    {
+        [0].ptr = power_up_tone,
+        [1].ptr = power_down_tone,
+        [2].ptr = restart_tone,
+        [3].ptr = lock_tone,
+        [4].ptr = pause_tone,
+        [5].ptr = beep_tone
+    };
+
+    /* Just to prevent compiler warnings. */
+    (void) pvParameters;
+
+    vSemaphoreCreateBinary(xBuzzerSemaphore);
+
+    sel_tone = TONE_RESTART;
+    xSemaphoreGive(xBuzzerSemaphore);
+
+    for(;;)
+    {
+        xSemaphoreTake(xBuzzerSemaphore, portMAX_DELAY);
+
+        step = 0;
+        while(tone_struct[sel_tone].ptr[step].freq)
+        {
+            BEEP_ON(tone_struct[sel_tone].ptr[step].freq);
+            vTaskDelay(portTICK_TO_MS(tone_struct[sel_tone].ptr[step].on_time));
+            BEEP_OFF();
+            vTaskDelay(portTICK_TO_MS(tone_struct[sel_tone].ptr[step].off_time));
+            step++;
         }
     }
 }

@@ -39,6 +39,11 @@ typedef enum
     KEY_PAUSE,
     KEY_LOCK,
     KEY_FAIL,
+    KEY_RELEASE,
+    KEY_POWER_LONG,
+    KEY_LOCK_LONG, 
+    KEY_TIMER_INC_LONG,
+    KEY_TIMER_DEC_LONG,
     NUMBER_OF_KEY
 } TouchKey_t;
 

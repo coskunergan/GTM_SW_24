@@ -12,8 +12,8 @@
 
 const DisplayTableByte_t display_table[] =
 {
-    {.bits.chip = CHIP_DISPLAY, .bits.index = 2}, // DISPLAY_LOW
-    {.bits.chip = CHIP_DISPLAY, .bits.index = 1}  // DISPLAY_HIGH
+    {.bits.chip = CHIP_DISPLAY, .bits.index = 1}, // DISPLAY_LOW
+    {.bits.chip = CHIP_DISPLAY, .bits.index = 2}  // DISPLAY_HIGH
 };
 
 const DisplayIconTableByte_t icon_table[] =
