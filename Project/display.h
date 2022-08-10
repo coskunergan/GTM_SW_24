@@ -18,6 +18,9 @@
 #define DISPLAY_TIME_LOW DISP_LOW
 #define DISPLAY_TIME_HIGH DISP_HIGH
 
+#define HIGH_CONTRAST_CMD   0xBB
+#define LOW_CONTRAST_CMD    0x87
+
 #define seg_a	0
 #define seg_b	1
 #define seg_c	2
@@ -62,7 +65,7 @@ typedef enum
     RED_FUTURE_FONC_1,
     RED_FUTURE_FONC_2,
     RED_TIMER_INC,
-    RED_TIMER_MID,
+    RED_TIMER_MINDER,
     RED_TIMER_DEC,
     RED_PAUSE,
     RED_POWER,
@@ -99,7 +102,7 @@ typedef enum
     WHITE_FUTURE_FONC_1,
     WHITE_FUTURE_FONC_2,
     WHITE_TIMER_INC,
-    WHITE_TIMER_MID,
+    WHITE_TIMER_MINDER,
     WHITE_TIMER_DEC,
     WHITE_PAUSE,
     WHITE_POWER,

@@ -10,9 +10,6 @@
 
 #define BIT_DELAY_TIME 21
 
-#define HIGH_CONTRAST_CMD   0xBB
-#define LOW_CONTRAST_CMD    0x87
-
 const DisplayTableByte_t display_table[] =
 {
     {.bits.chip = CHIP_DISPLAY, .bits.index = 2}, // DISPLAY_LOW

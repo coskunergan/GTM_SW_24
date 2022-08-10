@@ -214,6 +214,7 @@ static void vDisplayTask(void *pvParameters)
     vSemaphoreCreateBinary(xDisplaySemaphore);
 
     Display_PowerOnTest();
+    Display_ContrastWrite(CHIP_RED, HIGH_CONTRAST_CMD);
 
     for(;;)
     {
@@ -273,6 +274,9 @@ static void vKeyRunner(void *pvParameters)
     Display_IconWrite(WHITE_WARM_MIN, true);
     Display_IconWrite(WHITE_WARM_MID, true);
     Display_IconWrite(WHITE_WARM_MAX, true);
+    Display_IconWrite(WHITE_TIMER_INC, true);
+    Display_IconWrite(WHITE_TIMER_MINDER, true);
+    Display_IconWrite(WHITE_TIMER_DEC, true);
 
     for(;;)
     {
@@ -371,7 +375,22 @@ static void vKeyRunner(void *pvParameters)
             {
                 Display_IconToggle(RED_WARM_MAX);
                 Display_IconToggle(WHITE_WARM_MAX);
-            }                                 
+            }       
+            else if(key_press == KEY_TIMER_INC)
+            {
+                Display_IconToggle(RED_TIMER_INC);
+                Display_IconToggle(WHITE_TIMER_INC);
+            }   
+            else if(key_press == KEY_TIMER_MINDER)
+            {
+                Display_IconToggle(RED_TIMER_MINDER);
+                Display_IconToggle(WHITE_TIMER_MINDER);
+            }   
+            else if(key_press == KEY_TIMER_DEC)
+            {
+                Display_IconToggle(RED_TIMER_DEC);
+                Display_IconToggle(WHITE_TIMER_DEC);
+            }                                                                 
             xSemaphoreGive(xDisplaySemaphore);
         }
     }

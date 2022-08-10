@@ -16,7 +16,11 @@
 #include "define.h"
 
 #define CH_MAX 				    22  //1~44
-#define SNS_NUM 	 		    18  //SNS_NUM<=CH_MAX//1~44
+#ifdef MASTER_BOARD_ACTIVE
+    #define SNS_NUM 	 		21
+#else
+    #define SNS_NUM 	 		15
+#endif
 #define CTK_RESO			    4   //0~7 CTK
 #define CTK_DS				    1   //0:24MHz,1:12MHz,2:6MHz,3:4MHz
 #define CTK_PRS				    62  //63/62-1~1.5~3MHz,61-400K,40-1MHz,16-2MHz,24-1.5MHz,22-1.6MHz,8-3MHz,4-4MHz,0-6MHz
@@ -109,19 +113,19 @@
 #define SCAN_08 23
 #define SCAN_09 22
 #define SCAN_10 21
-#define SCAN_11 43
+#define SCAN_11 16
 
-#define SCAN_12 42
-#define SCAN_13 10
+#define SCAN_12 17
+#define SCAN_13 20
 
 #define SCAN_14 11
-#define SCAN_15 20
-#define SCAN_16 17
-#define SCAN_17 16
-#define SCAN_18 20
-#define SCAN_19 21
+#define SCAN_15 10
+#define SCAN_16 42
+#define SCAN_17 43
+#define SCAN_18 0
+#define SCAN_19 1
 
-#define SCAN_20 22
+#define SCAN_20 35
 #define SCAN_21 23
 #define SCAN_22 24
 #define SCAN_23 25
@@ -202,7 +206,7 @@
 #define TK_LEFT_COUNT 			            2
 #define	LONG_KEY_COUNT  		            30000
 #define TK_EOT 							    0
-#define	TK_COMFIRM_COUNT  	                6
+#define	TK_COMFIRM_COUNT  	                0
 
 #define RENOVATE_MODE 			            0
 #define KEYS_RENOVATE_FLAG_L 	            0xFFFFFFFF

@@ -10,8 +10,8 @@
 
 const TouchKey_t TouchKey_Table[] =
 {
-    /*00*/KEY_UNDEFINE,
-    /*01*/KEY_UNDEFINE,
+    /*00*/KEY_TIMER_MINDER,
+    /*01*/KEY_TIMER_DEC,
     /*02*/KEY_UNDEFINE,
     /*03*/KEY_UNDEFINE,
     /*04*/KEY_UNDEFINE,
@@ -45,7 +45,7 @@ const TouchKey_t TouchKey_Table[] =
     /*32*/KEY_UNDEFINE,
     /*33*/KEY_SLIDER_1,
     /*34*/KEY_SLIDER_0,
-    /*35*/KEY_UNDEFINE,
+    /*35*/KEY_TIMER_INC,
     /*36*/KEY_UNDEFINE,
     /*37*/KEY_UNDEFINE,
     /*38*/KEY_UNDEFINE,
