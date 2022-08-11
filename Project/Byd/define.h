@@ -1,7 +1,7 @@
 
 #define MASTER_BOARD_ACTIVE
 
-#define KEY_LONG_PRESS_COUNT_LIMIT 3  // 1.5 sn
+#define KEY_LONG_PRESS_COUNT_LIMIT 2  // 1 sn
 
 #define BEEP_ON(x)     {REG_ADDR = 0x33;REG_DATA |= (0x80);REG_ADDR = 0;PWM3_L_L=x;PWM3_L_H=x;PWM3_H_L=x;PWM3_H_H=x;}
 #define BEEP_OFF()    {REG_ADDR = 0x33;REG_DATA &= ~(0x80);REG_ADDR = 0;PA0=0;}

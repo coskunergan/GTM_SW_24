@@ -181,6 +181,12 @@ typedef enum
 
 static Tone_t sel_tone;
 
+#define BUZZER_ACTIVE(ton)              \
+{                                       \
+    sel_tone = ton;                     \
+    xSemaphoreGive(xBuzzerSemaphore);   \
+}                                       \
+
 /*
  * Setup the Byd microcontroller for its fastest operation.
  */
@@ -367,7 +373,7 @@ static void vProcces(void *pvParameters)
         {
             key_long_press_count = 0;
         }
-        else if(key_long_press_count > KEY_LONG_PRESS_COUNT_LIMIT)
+        else if(key_long_press_count >= KEY_LONG_PRESS_COUNT_LIMIT)
         {
             switch(key_press)
             {
@@ -462,8 +468,7 @@ static void vKeyRunner(void *pvParameters)
                     Display_IconWrite(RED_TIMER_DEC, false);
                     Display_BarWrite(CHIP_RED, 10, false);
                     Display_SliderWrite(CHIP_RED, 10, false);
-                    sel_tone = TONE_POWER_UP;
-                    xSemaphoreGive(xBuzzerSemaphore);
+                    BUZZER_ACTIVE(TONE_POWER_UP);
                 }
             }
             else if(key_press == KEY_POWER)
@@ -500,8 +505,7 @@ static void vKeyRunner(void *pvParameters)
                     Display_CharacterWrite(DISP_LOW, _NULL);
                     Display_CharacterWrite(DISP_HIGH, _NULL);
                     display_value = 0;
-                    sel_tone = TONE_POWER_DOWN;
-                    xSemaphoreGive(xBuzzerSemaphore);
+                    BUZZER_ACTIVE(TONE_POWER_DOWN);
                 }
             }
             if(power_state)
@@ -570,15 +574,13 @@ static void vKeyRunner(void *pvParameters)
                 {
                     Display_IconToggle(RED_PAUSE);
                     Display_IconToggle(WHITE_PAUSE);
-                    sel_tone = TONE_PAUSE;
-                    xSemaphoreGive(xBuzzerSemaphore);
+
                 }
                 else if(key_press == KEY_LOCK_LONG)
                 {
                     Display_IconToggle(RED_LOCK);
                     Display_IconToggle(WHITE_LOCK);
-                    sel_tone = TONE_LOCK;
-                    xSemaphoreGive(xBuzzerSemaphore);
+                    BUZZER_ACTIVE(TONE_LOCK);
                 }
                 else if(key_press == KEY_TIMER_ZONE)
                 {
@@ -610,8 +612,7 @@ static void vKeyRunner(void *pvParameters)
                     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
                     Display_IconToggle(RED_TIMER_INC);
                     Display_IconToggle(WHITE_TIMER_INC);
-                    sel_tone = TONE_BEEP;
-                    xSemaphoreGive(xBuzzerSemaphore);
+                    BUZZER_ACTIVE(TONE_BEEP);
                 }
                 else if(key_press == KEY_TIMER_INC_LONG)
                 {
@@ -626,9 +627,8 @@ static void vKeyRunner(void *pvParameters)
                     Display_CharacterWrite(DISP_LOW, display_value % 10);
                     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
                     Display_IconToggle(RED_TIMER_INC);
-                    Display_IconToggle(WHITE_TIMER_INC);
-                    sel_tone = TONE_BEEP;
-                    xSemaphoreGive(xBuzzerSemaphore);
+                    Display_IconToggle(WHITE_TIMER_INC);                    
+                    BUZZER_ACTIVE(TONE_BEEP);
                 }
                 else if(key_press == KEY_TIMER_MINDER)
                 {
@@ -637,8 +637,7 @@ static void vKeyRunner(void *pvParameters)
                     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
                     Display_IconToggle(RED_TIMER_MINDER);
                     Display_IconToggle(WHITE_TIMER_MINDER);
-                    sel_tone = TONE_BEEP;
-                    xSemaphoreGive(xBuzzerSemaphore);
+                    BUZZER_ACTIVE(TONE_BEEP);
                 }
                 else if(key_press == KEY_TIMER_DEC)
                 {
@@ -650,8 +649,7 @@ static void vKeyRunner(void *pvParameters)
                     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
                     Display_IconToggle(RED_TIMER_DEC);
                     Display_IconToggle(WHITE_TIMER_DEC);
-                    sel_tone = TONE_BEEP;
-                    xSemaphoreGive(xBuzzerSemaphore);
+                    BUZZER_ACTIVE(TONE_BEEP);
                 }
                 else if(key_press == KEY_TIMER_DEC_LONG)
                 {
@@ -667,8 +665,7 @@ static void vKeyRunner(void *pvParameters)
                     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
                     Display_IconToggle(RED_TIMER_DEC);
                     Display_IconToggle(WHITE_TIMER_DEC);
-                    sel_tone = TONE_BEEP;
-                    xSemaphoreGive(xBuzzerSemaphore);
+                    BUZZER_ACTIVE(TONE_BEEP);
                 }
             }
             xSemaphoreGive(xDisplaySemaphore);
@@ -696,8 +693,7 @@ static void vBuzzer(void *pvParameters)
 
     vSemaphoreCreateBinary(xBuzzerSemaphore);
 
-    sel_tone = TONE_RESTART;
-    xSemaphoreGive(xBuzzerSemaphore);
+    BUZZER_ACTIVE(TONE_RESTART);
 
     for(;;)
     {
