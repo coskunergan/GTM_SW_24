@@ -330,22 +330,24 @@ static void vDisplayTask(void *pvParameters)
 
     Display_PowerOnTest();
     Display_ContrastWrite(CHIP_RED, HIGH_CONTRAST_CMD);
+    Display_ContrastWrite(CHIP_WHITE, HIGH_CONTRAST_CMD);
 
     for(;;)
     {
-        xSemaphoreTake(xDisplaySemaphore, portTICK_TO_MS(1000));
+        if(xSemaphoreTake(xDisplaySemaphore, portTICK_TO_MS(1000)) == pdPASS)
+        {
+            portENTER_CRITICAL();
+            Display_SendData();
+            portEXIT_CRITICAL();
 
-        portENTER_CRITICAL();
-        Display_SendData();
-        portEXIT_CRITICAL();
+            vTaskDelay(portTICK_TO_MS(30));
 
-        vTaskDelay(portTICK_TO_MS(30));
+            portENTER_CRITICAL();
+            Display_SendCmd();
+            portEXIT_CRITICAL();
 
-        portENTER_CRITICAL();
-        Display_SendCmd();
-        portEXIT_CRITICAL();
-
-        vTaskDelay(portTICK_TO_MS(10));
+            vTaskDelay(portTICK_TO_MS(10));
+        }
     }
 }
 /*-----------------------------------------------------------*/
@@ -489,6 +491,8 @@ static void vKeyRunner(void *pvParameters)
                     Display_IconWrite(WHITE_TIMER_DEC, false);
                     Display_BarWrite(CHIP_WHITE, 10, false);
                     Display_SliderWrite(CHIP_WHITE, 10, false);
+                    Display_IconWrite(WHITE_NO_PAN,false);
+                    Display_IconWrite(WHITE_HEAT,false);
 
                     Display_IconWrite(RED_POWER, false);
                     Display_IconWrite(RED_PAUSE, false);
@@ -574,7 +578,7 @@ static void vKeyRunner(void *pvParameters)
                 {
                     Display_IconToggle(RED_PAUSE);
                     Display_IconToggle(WHITE_PAUSE);
-
+                    BUZZER_ACTIVE(TONE_PAUSE);
                 }
                 else if(key_press == KEY_LOCK_LONG)
                 {
@@ -586,6 +590,8 @@ static void vKeyRunner(void *pvParameters)
                 {
                     Display_IconToggle(RED_TIMER_ZONE);
                     Display_IconToggle(WHITE_TIMER_ZONE);
+                    Display_IconToggle(WHITE_NO_PAN);
+                    Display_IconToggle(WHITE_HEAT);
                 }
                 else if(key_press == KEY_WARM_MIN)
                 {
@@ -627,7 +633,7 @@ static void vKeyRunner(void *pvParameters)
                     Display_CharacterWrite(DISP_LOW, display_value % 10);
                     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
                     Display_IconToggle(RED_TIMER_INC);
-                    Display_IconToggle(WHITE_TIMER_INC);                    
+                    Display_IconToggle(WHITE_TIMER_INC);
                     BUZZER_ACTIVE(TONE_BEEP);
                 }
                 else if(key_press == KEY_TIMER_MINDER)
@@ -697,16 +703,17 @@ static void vBuzzer(void *pvParameters)
 
     for(;;)
     {
-        xSemaphoreTake(xBuzzerSemaphore, portMAX_DELAY);
-
-        step = 0;
-        while(tone_struct[sel_tone].ptr[step].freq)
+        if(xSemaphoreTake(xBuzzerSemaphore, portMAX_DELAY) == pdPASS)
         {
-            BEEP_ON(tone_struct[sel_tone].ptr[step].freq);
-            vTaskDelay(portTICK_TO_MS(tone_struct[sel_tone].ptr[step].on_time));
-            BEEP_OFF();
-            vTaskDelay(portTICK_TO_MS(tone_struct[sel_tone].ptr[step].off_time));
-            step++;
+            step = 0;
+            while(tone_struct[sel_tone].ptr[step].freq)
+            {
+                BEEP_ON(tone_struct[sel_tone].ptr[step].freq);
+                vTaskDelay(portTICK_TO_MS(tone_struct[sel_tone].ptr[step].on_time));
+                BEEP_OFF();
+                vTaskDelay(portTICK_TO_MS(tone_struct[sel_tone].ptr[step].off_time));
+                step++;
+            }
         }
     }
 }

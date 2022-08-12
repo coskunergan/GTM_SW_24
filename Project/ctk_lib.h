@@ -175,20 +175,20 @@
 #define FTH18 150
 #define FTH19 150
 #define FTH20 150
-#define FTH21 150
-#define FTH22 150
-#define FTH23 150
-#define FTH24 150
-#define FTH25 150
-#define FTH26 150
-#define FTH27 150
+#define FTH21 80
+#define FTH22 80
+#define FTH23 80
+#define FTH24 80
+#define FTH25 80
+#define FTH26 80
+#define FTH27 80
 #define FTH28 150
 #define FTH29 150
-#define FTH30 150
-#define FTH31 150
+#define FTH30 80
+#define FTH31 80
 #define FTH32 150
-#define FTH33 150
-#define FTH34 150
+#define FTH33 80
+#define FTH34 80
 #define FTH35 150
 #define FTH36 150
 #define FTH37 150
@@ -204,7 +204,7 @@
 #define FTH47 150
 
 #define TK_LEFT_COUNT 			            2
-#define	LONG_KEY_COUNT  		            30000
+#define	LONG_KEY_COUNT  		            0
 #define TK_EOT 							    0
 #define	TK_COMFIRM_COUNT  	                0
 
