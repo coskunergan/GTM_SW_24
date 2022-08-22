@@ -195,6 +195,7 @@ static Tone_t sel_tone;
 typedef enum
 {
     FRAME_ADR_SET = 1,
+    FRAME_NEXT_LINK,
     FRAME_WRITE_LEDS
 } Frame_t;
 
@@ -738,7 +739,7 @@ static void vBuzzer(void *pvParameters)
 
 static void vI2CMaster(void *pvParameters)
 {
-    uint8_t buffer[7], slave_adr = 1;
+    uint8_t buffer[7], link_adr = 1, slave_adr = 1, next_link_state = 0;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
@@ -759,12 +760,37 @@ static void vI2CMaster(void *pvParameters)
             buffer[6] = 0xAA;
             vI2CMasterWriteData(0xFF, buffer, 7);
             vTaskDelay(portTICK_TO_MS(10));
-        }
 
-        vI2CMasterReadData(slave_adr << 1, buffer, 4);
-        if(buffer[2] == 0x55 && buffer[3] == 0xAA)
-        {
-            slave_adr++;
+            if(next_link_state == 0)
+            {
+                vI2CMasterReadData(link_adr << 1, buffer, 4);
+                if(buffer[2] == 0x55 && buffer[3] == 0xAA)
+                {
+                    next_link_state = 1;
+                    slave_adr++;
+                }
+            }
+
+            if(next_link_state)
+            {
+                buffer[0] = FRAME_NEXT_LINK;
+                buffer[1] = 0x0;
+                buffer[2] = 0x0;
+                buffer[3] = 0x0;
+                buffer[4] = 0x0;
+                buffer[5] = 0x55;
+                buffer[6] = 0xAA;
+                if(link_adr == 1)
+                {
+                    vI2CMasterWriteData(0x3, buffer, 7);
+                }
+                else
+                {
+                    vI2CMasterWriteData((link_adr - 1) << 1, buffer, 7);
+                }                
+                link_adr++;
+                next_link_state = 0;
+            }
         }
         vTaskDelay(portTICK_TO_MS(100));
     }
