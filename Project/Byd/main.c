@@ -70,12 +70,17 @@
 #include "display.h"
 #include "ctk_lib.h"
 #include "key_handler.h"
+#include "i2c_master.h"
+#include "i2c_slave.h"
 
 static SemaphoreHandle_t xKeySemaphore;
 
 static SemaphoreHandle_t xDisplaySemaphore;
 
 static SemaphoreHandle_t xBuzzerSemaphore;
+
+SemaphoreHandle_t xSlaveReceivedSemaphore;
+SemaphoreHandle_t xSlaveTransmidSemaphore;
 
 static TouchKey_t key_press;
 
@@ -187,6 +192,12 @@ static Tone_t sel_tone;
     xSemaphoreGive(xBuzzerSemaphore);   \
 }                                       \
 
+typedef enum
+{
+    FRAME_ADR_SET = 1,
+    FRAME_WRITE_LEDS
+} Frame_t;
+
 /*
  * Setup the Byd microcontroller for its fastest operation.
  */
@@ -210,6 +221,7 @@ static void vDisplayTask(void *pvParameters);
 static void vProcces(void *pvParameters);
 static void vKeyRunner(void *pvParameters);
 static void vBuzzer(void *pvParameters);
+static void vI2CMaster(void *pvParameters);
 
 /*-----------------------------------------------------------*/
 
@@ -231,6 +243,10 @@ void main(void)
     xTaskCreate(vKeyRunner, "KeyRunner", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
 
     xTaskCreate(vBuzzer, "Buzzer", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
+
+#ifdef MASTER_BOARD_ACTIVE
+    xTaskCreate(vI2CMaster, "I2CMaster", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, (TaskHandle_t *) NULL);
+#endif
 
     /* Finally kick off the scheduler.  This function should never return. */
     vTaskStartScheduler();
@@ -355,7 +371,7 @@ static void vProcces(void *pvParameters)
 {
     extern uint32_t keys_flag_l, keys_flag_h;
 
-    uint8_t temp_count;
+    uint8_t temp_count = 0;
 
     TouchKey_t key_memory = KEY_UNDEFINE;
     /* Just to prevent compiler warnings. */
@@ -491,8 +507,8 @@ static void vKeyRunner(void *pvParameters)
                     Display_IconWrite(WHITE_TIMER_DEC, false);
                     Display_BarWrite(CHIP_WHITE, 10, false);
                     Display_SliderWrite(CHIP_WHITE, 10, false);
-                    Display_IconWrite(WHITE_NO_PAN,false);
-                    Display_IconWrite(WHITE_HEAT,false);
+                    Display_IconWrite(WHITE_NO_PAN, false);
+                    Display_IconWrite(WHITE_HEAT, false);
 
                     Display_IconWrite(RED_POWER, false);
                     Display_IconWrite(RED_PAUSE, false);
@@ -715,6 +731,42 @@ static void vBuzzer(void *pvParameters)
                 step++;
             }
         }
+    }
+}
+
+/*-----------------------------------------------------------*/
+
+static void vI2CMaster(void *pvParameters)
+{
+    uint8_t buffer[7], slave_adr = 1;
+    /* Just to prevent compiler warnings. */
+    (void) pvParameters;
+
+    xI2CMasterInitMinimal();
+
+    vTaskDelay(portTICK_TO_MS(600));
+
+    for(;;)
+    {
+        if(slave_adr <= 8)
+        {
+            buffer[0] = FRAME_ADR_SET;
+            buffer[1] = slave_adr;// ADR
+            buffer[2] = 0x0;
+            buffer[3] = 0x0;
+            buffer[4] = 0x0;
+            buffer[5] = 0x55;
+            buffer[6] = 0xAA;
+            vI2CMasterWriteData(0xFF, buffer, 7);
+            vTaskDelay(portTICK_TO_MS(10));
+        }
+
+        vI2CMasterReadData(slave_adr << 1, buffer, 4);
+        if(buffer[2] == 0x55 && buffer[3] == 0xAA)
+        {
+            slave_adr++;
+        }
+        vTaskDelay(portTICK_TO_MS(100));
     }
 }
 /*-----------------------------------------------------------*/
