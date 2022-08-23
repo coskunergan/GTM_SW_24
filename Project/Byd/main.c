@@ -736,10 +736,46 @@ static void vBuzzer(void *pvParameters)
 }
 
 /*-----------------------------------------------------------*/
+uint8_t buffer[7];
+/*-----------------------------------------------------------*/
+void Sent_Set_Adr(uint8_t adr)
+{
+    buffer[0] = FRAME_ADR_SET;
+    buffer[1] = adr;
+    buffer[2] = 0x0;
+    buffer[3] = 0x0;
+    buffer[4] = 0x0;
+    buffer[5] = 0x55;
+    buffer[6] = 0xAA;
+    vI2CMasterWriteData(0xFF, buffer, 7);
+}
+/*-----------------------------------------------------------*/
+void Sent_Next_Link(uint8_t adr)
+{
+    buffer[0] = FRAME_NEXT_LINK;
+    buffer[1] = 0x0;
+    buffer[2] = 0x0;
+    buffer[3] = 0x0;
+    buffer[4] = 0x0;
+    buffer[5] = 0x55;
+    buffer[6] = 0xAA;
+    vI2CMasterWriteData(adr << 1, buffer, 7);
+}
+/*-----------------------------------------------------------*/
+bool Sent_Read_Adr(uint8_t adr)
+{
+    vI2CMasterReadData(adr << 1, buffer, 4);
+    if(buffer[2] == 0x55 && buffer[3] == 0xAA)
+    {
+        return true;
+    }
+    return false;
+}
+/*-----------------------------------------------------------*/
 
 static void vI2CMaster(void *pvParameters)
 {
-    uint8_t buffer[7], link_adr = 1, slave_adr = 1, next_link_state = 0;
+    uint8_t buffer[7], slave_adr = 1;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
@@ -751,48 +787,22 @@ static void vI2CMaster(void *pvParameters)
     {
         if(slave_adr <= 8)
         {
-            buffer[0] = FRAME_ADR_SET;
-            buffer[1] = slave_adr;// ADR
-            buffer[2] = 0x0;
-            buffer[3] = 0x0;
-            buffer[4] = 0x0;
-            buffer[5] = 0x55;
-            buffer[6] = 0xAA;
-            vI2CMasterWriteData(0xFF, buffer, 7);
+            Sent_Set_Adr(slave_adr);
+
             vTaskDelay(portTICK_TO_MS(10));
 
-            if(next_link_state == 0)
+            if(Sent_Read_Adr(slave_adr))
             {
-                vI2CMasterReadData(link_adr << 1, buffer, 4);
-                if(buffer[2] == 0x55 && buffer[3] == 0xAA)
-                {
-                    next_link_state = 1;
-                    slave_adr++;
-                }
+                slave_adr++;
             }
 
-            if(next_link_state)
+            if(slave_adr > 1)
             {
-                buffer[0] = FRAME_NEXT_LINK;
-                buffer[1] = 0x0;
-                buffer[2] = 0x0;
-                buffer[3] = 0x0;
-                buffer[4] = 0x0;
-                buffer[5] = 0x55;
-                buffer[6] = 0xAA;
-                if(link_adr == 1)
-                {
-                    vI2CMasterWriteData(0x3, buffer, 7);
-                }
-                else
-                {
-                    vI2CMasterWriteData((link_adr - 1) << 1, buffer, 7);
-                }                
-                link_adr++;
-                next_link_state = 0;
+                vTaskDelay(portTICK_TO_MS(10));
+                Sent_Next_Link(slave_adr - 1);
             }
         }
-        vTaskDelay(portTICK_TO_MS(100));
+        vTaskDelay(portTICK_TO_MS(10));
     }
 }
 /*-----------------------------------------------------------*/
