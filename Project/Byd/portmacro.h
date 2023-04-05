@@ -38,6 +38,8 @@ void vTimer2ISR(void) interrupt(14) _naked;
 //void vSerialISR(void) interrupt(17);
 void CTK_ISR() interrupt(12);
 
+void vI2CISR(void) interrupt(10);
+
 
 /*-----------------------------------------------------------
  * Port specific definitions.

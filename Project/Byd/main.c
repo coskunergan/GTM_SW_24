@@ -82,6 +82,9 @@ static SemaphoreHandle_t xBuzzerSemaphore;
 SemaphoreHandle_t xSlaveReceivedSemaphore;
 SemaphoreHandle_t xSlaveTransmidSemaphore;
 
+extern QueueHandle_t xSlaveReceivedQueue;
+extern QueueHandle_t xSlaveTransmidQueue;
+
 static TouchKey_t key_press;
 
 static uint8_t key_long_press_count;
@@ -223,7 +226,8 @@ static void vProcces(void *pvParameters);
 static void vKeyRunner(void *pvParameters);
 static void vBuzzer(void *pvParameters);
 static void vI2CMaster(void *pvParameters);
-static void vI2CSlave(void *pvParameters);
+static void vI2CSlaveRx(void *pvParameters);
+static void vI2CSlaveTx(void *pvParameters);
 
 /*-----------------------------------------------------------*/
 
@@ -249,7 +253,13 @@ void main(void)
 #ifdef MASTER_BOARD_ACTIVE
     xTaskCreate(vI2CMaster, "I2CMaster", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, (TaskHandle_t *) NULL);
 #else
-    xTaskCreate(vI2CSlave, "I2CSlave", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, (TaskHandle_t *) NULL);
+    xI2CSlaveInitMinimal(7);
+
+    vSemaphoreCreateBinary(xSlaveReceivedSemaphore);
+    vSemaphoreCreateBinary(xSlaveTransmidSemaphore);
+
+    xTaskCreate(vI2CSlaveRx, "I2CSlaveRx", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, (TaskHandle_t *) NULL);
+    xTaskCreate(vI2CSlaveTx, "I2CSlaveTx", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, (TaskHandle_t *) NULL);
 #endif
 
     /* Finally kick off the scheduler.  This function should never return. */
@@ -282,8 +292,9 @@ static void prvSetupHardware(void)
     EA = 1;
 
     //Output pin init
-    TRISC = 0;
+    TRISC = 0xF0;
     TRISE = 0;
+    PE1 = PE2 = 1;
     TRISH &= ~0x1;
     DATAH &= ~0x1;
     TRISA &= ~0x1;
@@ -389,46 +400,46 @@ static void vProcces(void *pvParameters)
     {
         CTK_Procces();
 
-        key_press = Get_Key_Table((uint64_t)((uint64_t)keys_flag_h << 32) | keys_flag_l);
+        // key_press = Get_Key_Table((uint64_t)((uint64_t)keys_flag_h << 32) | keys_flag_l);
 
-        if(key_press == KEY_RELEASE)
-        {
-            key_long_press_count = 0;
-        }
-        else if(key_long_press_count >= KEY_LONG_PRESS_COUNT_LIMIT)
-        {
-            switch(key_press)
-            {
-                case KEY_POWER:
-                    key_press = KEY_POWER_LONG;
-                    break;
-                case KEY_LOCK:
-                    key_press = KEY_LOCK_LONG;
-                    break;
-                case KEY_TIMER_INC:
-                    key_press = KEY_TIMER_INC_LONG;
-                    if(temp_count != key_long_press_count)
-                    {
-                        key_memory = KEY_RELEASE;
-                    }
-                    break;
-                case KEY_TIMER_DEC:
-                    key_press = KEY_TIMER_DEC_LONG;
-                    if(temp_count != key_long_press_count)
-                    {
-                        key_memory = KEY_RELEASE;
-                    }
-                    break;
-                default:
-                    break;
-            }
-        }
-        if(key_memory != key_press)
-        {
-            temp_count = key_long_press_count;
-            key_memory = key_press;
-            xSemaphoreGive(xKeySemaphore);
-        }
+        // if(key_press == KEY_RELEASE)
+        // {
+        //     key_long_press_count = 0;
+        // }
+        // else if(key_long_press_count >= KEY_LONG_PRESS_COUNT_LIMIT)
+        // {
+        //     switch(key_press)
+        //     {
+        //         case KEY_POWER:
+        //             key_press = KEY_POWER_LONG;
+        //             break;
+        //         case KEY_LOCK:
+        //             key_press = KEY_LOCK_LONG;
+        //             break;
+        //         case KEY_TIMER_INC:
+        //             key_press = KEY_TIMER_INC_LONG;
+        //             if(temp_count != key_long_press_count)
+        //             {
+        //                 key_memory = KEY_RELEASE;
+        //             }
+        //             break;
+        //         case KEY_TIMER_DEC:
+        //             key_press = KEY_TIMER_DEC_LONG;
+        //             if(temp_count != key_long_press_count)
+        //             {
+        //                 key_memory = KEY_RELEASE;
+        //             }
+        //             break;
+        //         default:
+        //             break;
+        //     }
+        // }
+        // if(key_memory != key_press)
+        // {
+        //     temp_count = key_long_press_count;
+        //     key_memory = key_press;
+        //     xSemaphoreGive(xKeySemaphore);
+        // }
     }
 }
 /*-----------------------------------------------------------*/
@@ -444,7 +455,7 @@ static void vKeyRunner(void *pvParameters)
     vSemaphoreCreateBinary(xKeySemaphore);
 
 #ifdef MASTER_BOARD_ACTIVE
-    PE1 = PE2 = 0;
+    PE1 = PE2 = 1;
     Display_IconWrite(WHITE_POWER, true);
 #else
     Display_IconWrite(WHITE_TIMER_ZONE, true);
@@ -809,19 +820,62 @@ static void vI2CMaster(void *pvParameters)
     }
 }
 /*-----------------------------------------------------------*/
-static void vI2CSlave(void *pvParameters)
+static void vI2CSlaveRx(void *pvParameters)
 {
+    uint8_t RxByte;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    xI2CSlaveInitMinimal(8);
+    vTaskDelay(portTICK_TO_MS(600));
+
+    key_press = KEY_SLIDER_1;
+    xSemaphoreGive(xKeySemaphore);
+
+    for(;;)
+    {
+        if(xSemaphoreTake(xSlaveReceivedSemaphore, portMAX_DELAY) == pdPASS)
+        {
+            for(uint8_t i = 0; i < 7; ++i)
+            {
+                if(xQueueReceive(xSlaveReceivedQueue, &RxByte, 0) == (portBASE_TYPE) pdTRUE)
+                {
+                    if(i == 5)
+                    {
+                        if(RxByte == 0x55)
+                        {
+                            key_press = KEY_SLIDER_5;
+                            xSemaphoreGive(xKeySemaphore);
+                        }
+                        else
+                        {
+                             key_press = KEY_SLIDER_3;
+                            xSemaphoreGive(xKeySemaphore);
+                        }
+                    }                    
+                }
+            }                
+        }
+    }
+}
+/*-----------------------------------------------------------*/
+static void vI2CSlaveTx(void *pvParameters)
+{
+    uint8_t TxByte = 0x55;
+
+    /* Just to prevent compiler warnings. */
+    (void) pvParameters;
 
     vTaskDelay(portTICK_TO_MS(600));
 
     for(;;)
     {
-
-        vTaskDelay(portTICK_TO_MS(10));
+        if(xSemaphoreTake(xSlaveTransmidSemaphore, portMAX_DELAY) == pdPASS)
+        {
+            for(uint8_t i = 0; i < 4; ++i)
+            {
+                xQueueReceive(xSlaveTransmidQueue, &TxByte, 0);
+            }
+        }
     }
 }
 /*-----------------------------------------------------------*/

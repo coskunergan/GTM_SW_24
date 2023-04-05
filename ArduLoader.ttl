@@ -16,9 +16,11 @@ else
 ;;   messagebox inputstr 'CRC32 = '
 
 connect '/C=6 /CFLOWCTRL=none /E /DS /AUTOWINCLOSE=on'
-setspeed 57600
+setspeed 115200
 show -1
 
+send $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA 
+mpause 20
 send $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA 
 mpause 20
 send $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA 

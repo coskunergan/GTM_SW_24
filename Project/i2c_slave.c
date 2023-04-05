@@ -17,7 +17,7 @@
 
 //#define I2C_PORT 1 // PE4/5
 #define I2C_PORT 0 // PC4/5
-#define I2C_ADDRESS 0xC0
+#define I2C_ADDRESS 0xFF
 
 QueueHandle_t xSlaveReceivedQueue;
 QueueHandle_t xSlaveTransmidQueue;
