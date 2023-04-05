@@ -223,6 +223,7 @@ static void vProcces(void *pvParameters);
 static void vKeyRunner(void *pvParameters);
 static void vBuzzer(void *pvParameters);
 static void vI2CMaster(void *pvParameters);
+static void vI2CSlave(void *pvParameters);
 
 /*-----------------------------------------------------------*/
 
@@ -247,6 +248,8 @@ void main(void)
 
 #ifdef MASTER_BOARD_ACTIVE
     xTaskCreate(vI2CMaster, "I2CMaster", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, (TaskHandle_t *) NULL);
+#else
+    xTaskCreate(vI2CSlave, "I2CSlave", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, (TaskHandle_t *) NULL);
 #endif
 
     /* Finally kick off the scheduler.  This function should never return. */
@@ -806,3 +809,20 @@ static void vI2CMaster(void *pvParameters)
     }
 }
 /*-----------------------------------------------------------*/
+static void vI2CSlave(void *pvParameters)
+{
+    /* Just to prevent compiler warnings. */
+    (void) pvParameters;
+
+    xI2CSlaveInitMinimal(8);
+
+    vTaskDelay(portTICK_TO_MS(600));
+
+    for(;;)
+    {
+
+        vTaskDelay(portTICK_TO_MS(10));
+    }
+}
+/*-----------------------------------------------------------*/
+

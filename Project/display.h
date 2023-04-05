@@ -18,7 +18,7 @@
 #define DISPLAY_TIME_LOW DISP_LOW
 #define DISPLAY_TIME_HIGH DISP_HIGH
 
-#define HIGH_CONTRAST_CMD   0xBB
+#define HIGH_CONTRAST_CMD   0x87//0xBB
 #define LOW_CONTRAST_CMD    0x87
 
 #define seg_a	0

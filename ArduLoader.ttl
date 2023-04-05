@@ -16,11 +16,9 @@ else
 ;;   messagebox inputstr 'CRC32 = '
 
 connect '/C=6 /CFLOWCTRL=none /E /DS /AUTOWINCLOSE=on'
-setspeed 115200
+setspeed 57600
 show -1
 
-send $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA 
-mpause 20
 send $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA 
 mpause 20
 send $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA $AA 
@@ -44,18 +42,21 @@ send size>>16
 send size>>24
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
-send $0F  
+send $07  
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
 ;;  7   6   5   4   3   2   1   0     Command Bit Number
 ;;+---+---+---+---+---+---+---+---+
-;;| x | x | x | x | 1 | 1 | 1 | 1 |
+;;| 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
 ;;+---+---+---+---+---+---+---+---+
-;;                  |   |   |   |       
-;;                  |   |   |   +--- Burn active  
-;;                  |   |   +------- Check Active  
-;;                  |   +----------- Power On 
-;;                  +--------------- Beeper On 
-                  
+;;  |   |   |   |   |   |   |   |       
+;;  |   |   |   |   |   |   |   +--- Burn active  
+;;  |   |   |   |   |   |   +------- Check Active  
+;;  |   |   |   |   |   +----------- Power On 
+;;  |   |   |   |   +--------------- Beeper On 
+;;  |	|   |   +------------------- Holtek/BYD
+;;  |   |   +----------------------- Succes LED      
+;;  |   +--------------------------- Busy LED   
+;;  +------------------------------- Fail LED   
 
 mpause 300
 
