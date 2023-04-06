@@ -253,10 +253,9 @@ void main(void)
 #ifdef MASTER_BOARD_ACTIVE
     xTaskCreate(vI2CMaster, "I2CMaster", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, (TaskHandle_t *) NULL);
 #else
-    xI2CSlaveInitMinimal(7);
-
     vSemaphoreCreateBinary(xSlaveReceivedSemaphore);
     vSemaphoreCreateBinary(xSlaveTransmidSemaphore);
+    xI2CSlaveInitMinimal(7);
 
     xTaskCreate(vI2CSlaveRx, "I2CSlaveRx", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, (TaskHandle_t *) NULL);
     xTaskCreate(vI2CSlaveTx, "I2CSlaveTx", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, (TaskHandle_t *) NULL);
@@ -349,6 +348,9 @@ static void vWdtClearTask(void *pvParameters)
         prvToggleOnBoardLED();
 
         key_long_press_count++;
+
+        key_press = KEY_SLIDER_1;
+        xSemaphoreGive(xKeySemaphore);
     }
 }
 /*-----------------------------------------------------------*/
@@ -828,14 +830,11 @@ static void vI2CSlaveRx(void *pvParameters)
 
     vTaskDelay(portTICK_TO_MS(600));
 
-    key_press = KEY_SLIDER_1;
-    xSemaphoreGive(xKeySemaphore);
-
     for(;;)
     {
         if(xSemaphoreTake(xSlaveReceivedSemaphore, portMAX_DELAY) == pdPASS)
         {
-            for(uint8_t i = 0; i < 7; ++i)
+            for(uint8_t i = 0; i < 7; i++)
             {
                 if(xQueueReceive(xSlaveReceivedQueue, &RxByte, 0) == (portBASE_TYPE) pdTRUE)
                 {
@@ -844,16 +843,17 @@ static void vI2CSlaveRx(void *pvParameters)
                         if(RxByte == 0x55)
                         {
                             key_press = KEY_SLIDER_5;
-                            xSemaphoreGive(xKeySemaphore);
+                            xSemaphoreGive(xKeySemaphore);// ok
                         }
                         else
                         {
-                             key_press = KEY_SLIDER_3;
+                            key_press = KEY_SLIDER_3;
                             xSemaphoreGive(xKeySemaphore);
                         }
-                    }                    
+                    }
                 }
-            }                
+            }
+            xQueueReset(xSlaveReceivedQueue);
         }
     }
 }
