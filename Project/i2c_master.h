@@ -15,7 +15,7 @@
 #define CLR_SDA()   DATAE &= ~0x02
 #define OUT_SDA()   /*SET_PE1_PU_ON;*/SET_PE1_IO_OUT
 #define IN_SDA()    /*SET_PE1_PU_ON;*/SET_PE1_IO_IN
-#define SDA()       DATAF & 0x20
+#define SDA()       DATAE & 0x02
 
 #define SET_SCL()   DATAE |= 0x04
 #define CLR_SCL()   DATAE &= ~0x04

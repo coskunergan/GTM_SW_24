@@ -8,7 +8,8 @@
 #ifndef I2C_SLAVE_H
 #define I2C_SLAVE_H
 
-void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxQueueLength);
-void vI2CSlaveClose( void );
+void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxRxQueueLength, unsigned portBASE_TYPE uxTxQueueLength);
+void vI2CSlaveAddrSet(uint8_t adr);
+void vI2CSlaveClose(void);
 
 #endif /* ifndef I2C_SLAVE_H */

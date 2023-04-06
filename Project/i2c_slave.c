@@ -17,7 +17,6 @@
 
 //#define I2C_PORT 1 // PE4/5
 #define I2C_PORT 0 // PC4/5
-#define I2C_ADDRESS 0xFF
 
 QueueHandle_t xSlaveReceivedQueue;
 QueueHandle_t xSlaveTransmidQueue;
@@ -30,9 +29,11 @@ static uint8_t I2CReceivedBufferSize;
 extern SemaphoreHandle_t xSlaveReceivedSemaphore;
 extern SemaphoreHandle_t xSlaveTransmidSemaphore;
 
+void vI2CSlaveAddrSet(uint8_t adr);
+
 /*-----------------------------------------------------------*/
 
-void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxQueueLength)
+void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxRxQueueLength, unsigned portBASE_TYPE uxTxQueueLength)
 {
     uint8_t ucOriginalSFRPage;
 
@@ -44,11 +45,11 @@ void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxQueueLength)
         I2CSlaveReceivedBufferIndex = 0;
         I2CSlaveTransmidBufferIndex = 0;
 
-        I2CReceivedBufferSize = uxQueueLength;
-        I2CTransmitedBufferSize = uxQueueLength;
+        I2CReceivedBufferSize = uxRxQueueLength;
+        I2CTransmitedBufferSize = uxTxQueueLength;
 
-        xSlaveReceivedQueue = xQueueCreate(uxQueueLength, (unsigned portBASE_TYPE) sizeof(uint8_t));
-        xSlaveTransmidQueue = xQueueCreate(uxQueueLength, (unsigned portBASE_TYPE) sizeof(uint8_t));
+        xSlaveReceivedQueue = xQueueCreate(uxRxQueueLength, (unsigned portBASE_TYPE) sizeof(uint8_t));
+        xSlaveTransmidQueue = xQueueCreate(uxTxQueueLength, (unsigned portBASE_TYPE) sizeof(uint8_t));
 
         EA = 0;
         IPL1 |= 0x08;
@@ -88,7 +89,7 @@ void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxQueueLength)
         REG_ADDR = 0x34;
         REG_DATA &= ~(0x10);
 #endif
-        IICADD = I2C_ADDRESS;
+        vI2CSlaveAddrSet(0xFF);
         IICSTAT = 0x00;
         IICCON |= 0x01;
         IICCON |= 0x02;
@@ -126,15 +127,17 @@ void vI2CISR(void) interrupt(10)
         if((IICSTAT & 0x10) == 0)
         {
             I2CSlaveReceivedBufferIndex = 0;
-            I2CSlaveTransmidBufferIndex = 0;
+            I2CSlaveTransmidBufferIndex = 1;
 
             if(IICSTAT & 0x20)
             {
+                PE0 = 1;// TEST
                 if(xQueueReceiveFromISR(xSlaveTransmidQueue, &temp, &xHigherPriorityTaskWoken) == (portBASE_TYPE) pdTRUE)
                 {
                     IICBUF = temp;
                 }
                 IICCON |= 0x04;
+                PE0 = 0;// TEST
             }
             else
             {
@@ -145,15 +148,14 @@ void vI2CISR(void) interrupt(10)
         {
             if(IICSTAT & 0x20)// RW
             {
+                PE0 = 1; // TEST
                 if(xQueueReceiveFromISR(xSlaveTransmidQueue, &temp, &xHigherPriorityTaskWoken) == (portBASE_TYPE) pdTRUE)
                 {
-                    IICBUF = temp;
-                }
-                if(++I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
-                {
-                    I2CSlaveTransmidBufferIndex = 0;
+                    IICBUF = temp;                    
                 }
                 IICCON |= 0x04;
+                ++I2CSlaveTransmidBufferIndex;
+                PE0 = 0;// TEST
             }
             else
             {
@@ -169,7 +171,11 @@ void vI2CISR(void) interrupt(10)
                 }
                 else
                 {
-                    xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
+                    if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
+                    {
+                        I2CSlaveTransmidBufferIndex = 0;
+                        xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
+                    }
                 }
             }
         }
@@ -181,6 +187,13 @@ void vI2CISR(void) interrupt(10)
         SFRPAGE = ucOriginalSFRPage;
     }
     portEXIT_CRITICAL();
+}
+
+/*-----------------------------------------------------------*/
+
+void vI2CSlaveAddrSet(uint8_t adr)
+{
+    IICADD = adr << 1;
 }
 
 /*-----------------------------------------------------------*/

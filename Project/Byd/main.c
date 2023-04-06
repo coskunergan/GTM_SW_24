@@ -89,12 +89,23 @@ static TouchKey_t key_press;
 
 static uint8_t key_long_press_count;
 
+uint8_t slave_addres = 0xFF;
+
 typedef struct
 {
     uint8_t freq;
     uint8_t on_time;
     uint8_t off_time;
 } BuzzerTone_t;
+
+
+typedef enum
+{
+    NO_FRAME_TYPE = 0,
+    SET_ADR_FRAME,
+    NEXT_LINK_FRAME,
+    WRITE_LED_FRAME,
+} Frame_t;
 
 const BuzzerTone_t power_up_tone[] =
 {
@@ -255,7 +266,7 @@ void main(void)
 #else
     vSemaphoreCreateBinary(xSlaveReceivedSemaphore);
     vSemaphoreCreateBinary(xSlaveTransmidSemaphore);
-    xI2CSlaveInitMinimal(7);
+    xI2CSlaveInitMinimal(7, 4);
 
     xTaskCreate(vI2CSlaveRx, "I2CSlaveRx", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, (TaskHandle_t *) NULL);
     xTaskCreate(vI2CSlaveTx, "I2CSlaveTx", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, (TaskHandle_t *) NULL);
@@ -809,6 +820,7 @@ static void vI2CMaster(void *pvParameters)
 
             if(Sent_Read_Adr(slave_adr))
             {
+                BUZZER_ACTIVE(TONE_BEEP);
                 slave_adr++;
             }
 
@@ -818,13 +830,19 @@ static void vI2CMaster(void *pvParameters)
                 Sent_Next_Link(slave_adr - 1);
             }
         }
-        vTaskDelay(portTICK_TO_MS(10));
+        vTaskDelay(portTICK_TO_MS(100));
     }
 }
 /*-----------------------------------------------------------*/
 static void vI2CSlaveRx(void *pvParameters)
 {
     uint8_t RxByte;
+    uint8_t addr;
+    uint8_t ret_slider_level;
+    uint8_t leds[3];
+    uint16_t crc;
+    Frame_t frame = NO_FRAME_TYPE;
+
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
@@ -838,18 +856,54 @@ static void vI2CSlaveRx(void *pvParameters)
             {
                 if(xQueueReceive(xSlaveReceivedQueue, &RxByte, 0) == (portBASE_TYPE) pdTRUE)
                 {
-                    if(i == 5)
+                    switch(i)
                     {
-                        if(RxByte == 0x55)
-                        {
-                            key_press = KEY_SLIDER_5;
-                            xSemaphoreGive(xKeySemaphore);// ok
-                        }
-                        else
-                        {
-                            key_press = KEY_SLIDER_3;
-                            xSemaphoreGive(xKeySemaphore);
-                        }
+                        case 0:
+                            frame = RxByte;
+                            break;
+                        case 1:
+                            addr = RxByte;
+                            ret_slider_level = RxByte;
+                            break;
+                        case 2:
+                            leds[0] = RxByte;
+                            break;
+                        case 3:
+                            leds[1] = RxByte;
+                            break;
+                        case 4:
+                            leds[2] = RxByte;
+                            break;
+                        case 5:
+                            crc = RxByte;
+                            break;
+                        case 6:
+                            crc |= RxByte << 8;
+                            if(crc == 0xAA55)
+                            {
+                                switch(frame)
+                                {
+                                    case SET_ADR_FRAME:
+                                        vI2CSlaveAddrSet(addr);
+                                        key_press = KEY_SLIDER_7;
+                                        xSemaphoreGive(xKeySemaphore);
+                                        break;
+                                    case NEXT_LINK_FRAME:
+                                        // burada CD4066 bypass çalıştırılacak...
+                                        key_press = KEY_SLIDER_8;
+                                        xSemaphoreGive(xKeySemaphore);
+                                        break;
+                                    case WRITE_LED_FRAME:
+                                        key_press = KEY_SLIDER_9;
+                                        xSemaphoreGive(xKeySemaphore);
+                                        break;
+                                    default:
+                                        break;
+                                }
+                            }
+                            break;
+                        default:
+                            break;
                     }
                 }
             }
@@ -860,7 +914,7 @@ static void vI2CSlaveRx(void *pvParameters)
 /*-----------------------------------------------------------*/
 static void vI2CSlaveTx(void *pvParameters)
 {
-    uint8_t TxByte = 0x55;
+    uint8_t TxByte[4] = {0x11, 0x22, 0x55, 0xAA};    
 
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
@@ -871,10 +925,15 @@ static void vI2CSlaveTx(void *pvParameters)
     {
         if(xSemaphoreTake(xSlaveTransmidSemaphore, portMAX_DELAY) == pdPASS)
         {
-            for(uint8_t i = 0; i < 4; ++i)
-            {
-                xQueueReceive(xSlaveTransmidQueue, &TxByte, 0);
-            }
+            PE0 = 1;
+            xQueueReset(xSlaveTransmidQueue);
+            xQueueSend(xSlaveTransmidQueue, &TxByte[0], 0);
+            xQueueSend(xSlaveTransmidQueue, &TxByte[1], 0);
+            xQueueSend(xSlaveTransmidQueue, &TxByte[2], 0);
+            xQueueSend(xSlaveTransmidQueue, &TxByte[3], 0);
+            key_press = KEY_SLIDER_P;
+            xSemaphoreGive(xKeySemaphore);
+            PE0 = 0;
         }
     }
 }

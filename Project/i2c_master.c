@@ -42,7 +42,7 @@ static void Delay(uint8_t time)// unit: 10us
     uint8_t a, b;
     for(b = time; b > 0; b--)
     {
-        for(a = 17; a > 0; a--);
+        for(a = 31; a > 0; a--);
     }
 }
 
@@ -81,6 +81,8 @@ static uint8_t ReceiveByte()
     uint8_t buffer = 0;
 
     IN_SDA();
+
+    Delay(2);
 
     for(i = 0; i < 8; i++)
     {
