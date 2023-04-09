@@ -468,7 +468,7 @@ static void vKeyRunner(void *pvParameters)
     vSemaphoreCreateBinary(xKeySemaphore);
 
 #ifdef MASTER_BOARD_ACTIVE
-    PE1 = PE2 = 1;
+    //PE1 = PE2 = 1;
     Display_IconWrite(WHITE_POWER, true);
 #else
     Display_IconWrite(WHITE_TIMER_ZONE, true);
@@ -488,7 +488,7 @@ static void vKeyRunner(void *pvParameters)
                 if(power_state == false)
                 {
                     power_state = true;
-                    PE1 = PE2 = 1;
+                    //PE1 = PE2 = 1;
                     Display_IconWrite(WHITE_POWER, false);
                     Display_IconWrite(WHITE_PAUSE, true);
                     Display_IconWrite(WHITE_LOCK, true);
@@ -522,7 +522,7 @@ static void vKeyRunner(void *pvParameters)
                 if(power_state == true)
                 {
                     power_state = false;
-                    PE1 = PE2 = 0;
+                    //PE1 = PE2 = 0;
                     Display_IconWrite(WHITE_POWER, true);
                     Display_IconWrite(WHITE_PAUSE, false);
                     Display_IconWrite(WHITE_LOCK, false);
@@ -808,7 +808,9 @@ static void vI2CMaster(void *pvParameters)
 
     xI2CMasterInitMinimal();
 
-    vTaskDelay(portTICK_TO_MS(600));
+    PE2 = 0; // CLK = 0 // Clear L&R state for slave
+    vTaskDelay(portTICK_TO_MS(1000));
+    PE2 = 1;
 
     for(;;)
     {
@@ -842,10 +844,58 @@ static void vI2CSlaveRx(void *pvParameters)
     uint8_t leds[3];
     uint16_t crc;
     Frame_t frame = NO_FRAME_TYPE;
+    bool state_r = false;
 
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
+    PB4 = 0; // Right
+    PB5 = 0; // Left
+    TRISB = 0x0C;
+
+    while(1)
+    {
+        if(!PB2)
+        {
+            vTaskDelay(portTICK_TO_MS(10));
+            if(!PB2)
+            {
+                vTaskDelay(portTICK_TO_MS(10));
+                if(!PB2)
+                {
+                    TRISB = 0x04;
+                    PB3 = 0;
+                    PB4 = 1; // left
+                    PB5 = 0; // right                    
+                    break;
+                }
+            }
+        }
+        else if(!PB3)
+        {
+            vTaskDelay(portTICK_TO_MS(10));
+            if(!PB3)
+            {
+                vTaskDelay(portTICK_TO_MS(10));
+                if(!PB3)
+                {
+                    TRISB = 0x08;
+                    PB2 = 0;
+                    PB4 = 0; // Left
+                    PB5 = 1; // Right
+                    state_r = true;
+                    break;
+                }
+            }
+        }
+        vTaskDelay(portTICK_TO_MS(10));
+    }
+
+    if(state_r)
+    {
+        key_press = KEY_WARM_MIN;
+        xSemaphoreGive(xKeySemaphore);
+    }
     vTaskDelay(portTICK_TO_MS(600));
 
     for(;;)
@@ -885,11 +935,13 @@ static void vI2CSlaveRx(void *pvParameters)
                                 {
                                     case SET_ADR_FRAME:
                                         vI2CSlaveAddrSet(addr);
-                                        key_press = KEY_SLIDER_7;
+                                        key_press = addr + 1;
                                         xSemaphoreGive(xKeySemaphore);
                                         break;
                                     case NEXT_LINK_FRAME:
-                                        // burada CD4066 bypass çalıştırılacak...
+                                        TRISB = 0x0C;
+                                        PB4 = 1; // bypass
+                                        PB5 = 1; 
                                         key_press = KEY_SLIDER_8;
                                         xSemaphoreGive(xKeySemaphore);
                                         break;
@@ -914,7 +966,7 @@ static void vI2CSlaveRx(void *pvParameters)
 /*-----------------------------------------------------------*/
 static void vI2CSlaveTx(void *pvParameters)
 {
-    uint8_t TxByte[4] = {0x11, 0x22, 0x55, 0xAA};    
+    uint8_t TxByte[4] = {0x11, 0x22, 0x55, 0xAA};
 
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
