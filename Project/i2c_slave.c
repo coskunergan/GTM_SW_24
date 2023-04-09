@@ -151,7 +151,7 @@ void vI2CISR(void) interrupt(10)
                 PE0 = 1; // TEST
                 if(xQueueReceiveFromISR(xSlaveTransmidQueue, &temp, &xHigherPriorityTaskWoken) == (portBASE_TYPE) pdTRUE)
                 {
-                    IICBUF = temp;                    
+                    IICBUF = temp;
                 }
                 IICCON |= 0x04;
                 ++I2CSlaveTransmidBufferIndex;
@@ -194,6 +194,13 @@ void vI2CISR(void) interrupt(10)
 void vI2CSlaveAddrSet(uint8_t adr)
 {
     IICADD = adr << 1;
+}
+
+/*-----------------------------------------------------------*/
+
+uint8_t vI2CSlaveAddrGet(void)
+{
+    return IICADD >> 1;
 }
 
 /*-----------------------------------------------------------*/
