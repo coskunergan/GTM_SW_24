@@ -139,7 +139,7 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
     IN_SDA();
     Delay(1);
     SET_SCL();
-    Delay(2);
+    Delay(1);
 
     ack = SDA();
 

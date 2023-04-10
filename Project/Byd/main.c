@@ -282,7 +282,7 @@ void main(void)
     xTaskCreate(vBuzzer, "Buzzer", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
 
 #ifdef MASTER_BOARD_ACTIVE
-    xTaskCreate(vI2CMaster, "I2CMaster", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 1, (TaskHandle_t *) NULL);
+    xTaskCreate(vI2CMaster, "I2CMaster", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, (TaskHandle_t *) NULL);
 #else
     vSemaphoreCreateBinary(xSlaveReceivedSemaphore);
     vSemaphoreCreateBinary(xSlaveTransmidSemaphore);
@@ -796,7 +796,7 @@ void Sent_Set_Adr(uint8_t adr)
     buffer[5] = 0x55;
     buffer[6] = 0xAA;
     vI2CMasterWriteData(0xFF, buffer, 7);
-    vTaskDelay(portTICK_TO_MS(10));    
+    vTaskDelay(portTICK_TO_MS(20));
 }
 /*-----------------------------------------------------------*/
 void Sent_Next_Link(uint8_t adr)
@@ -809,14 +809,14 @@ void Sent_Next_Link(uint8_t adr)
     buffer[5] = 0x55;
     buffer[6] = 0xAA;
     vI2CMasterWriteData(adr << 1, buffer, 7);
-    vTaskDelay(portTICK_TO_MS(10));
+    vTaskDelay(portTICK_TO_MS(20));
 }
 /*-----------------------------------------------------------*/
 bool Sent_Read_Adr(uint8_t adr)
 {
     buffer[2] = buffer[3] = 0;
     vI2CMasterReadData(adr << 1, buffer, 4);
-    vTaskDelay(portTICK_TO_MS(10));
+    vTaskDelay(portTICK_TO_MS(20));
     if(buffer[2] == 0x55 && buffer[3] == 0xAA)
     {
         return true;
@@ -824,10 +824,11 @@ bool Sent_Read_Adr(uint8_t adr)
     return false;
 }
 /*-----------------------------------------------------------*/
-#define NUMBER_OF_R_ZONE 0
-#define NUMBER_OF_L_ZONE 2
+#define NUMBER_OF_R_ZONE 2
+#define NUMBER_OF_L_ZONE 0
 #define R_ZONE_OFFSET 8
-#define FRAME_TRY_COUNT 10
+#define FRAME_TRY_COUNT 3
+#define LOST_FRAME_TRY_COUNT 27
 
 static void vI2CMaster(void *pvParameters)
 {
@@ -838,6 +839,9 @@ static void vI2CMaster(void *pvParameters)
     FrameError_t error = NO_FRAME_ERR;
     uint8_t number_of_r_zone = NUMBER_OF_R_ZONE;
     uint8_t number_of_l_zone = NUMBER_OF_L_ZONE;
+    uint8_t lost_frame_cnt = 0;
+    uint8_t lost_frame_adr = 0;
+
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
@@ -904,17 +908,84 @@ static void vI2CMaster(void *pvParameters)
                 error = LOST_CONNECT_ERR;
             }
         }
-        vTaskDelay(portTICK_TO_MS(10));
+        else
+        {
+            break;
+        }
     }
-
     if(error)
     {
-       // BUZZER_ACTIVE(TONE_FAILURE);
+        //vTaskDelay(portTICK_TO_MS(1000));
+        SOFT_RST = 0x55;//FAIL RESTART
+        while(1);
     }
-
-    vTaskDelay(portTICK_TO_MS(1000));
-
-    while(1); // wdt reset
+    while(1)
+    {
+        if(number_of_l_zone)
+        {
+            slave_adr = number_of_l_zone;
+            number_of_l_zone--;
+            if(Sent_Read_Adr(slave_adr))
+            {
+                if(lost_frame_adr == slave_adr)
+                {
+                    lost_frame_cnt = 0;
+                    lost_frame_adr = 0;
+                }
+            }
+            else
+            {
+                if(lost_frame_adr == 0)
+                {
+                    lost_frame_adr = slave_adr;
+                }
+                else
+                {
+                    if(lost_frame_adr == slave_adr)
+                    {
+                        lost_frame_cnt++;
+                    }
+                }
+            }
+        }
+        else if(number_of_r_zone)
+        {
+            slave_adr = number_of_r_zone + R_ZONE_OFFSET;
+            number_of_r_zone--;
+            if(Sent_Read_Adr(slave_adr))
+            {
+                if(lost_frame_adr == slave_adr)
+                {
+                    lost_frame_cnt = 0;
+                    lost_frame_adr = 0;
+                }
+            }
+            else
+            {
+                if(lost_frame_adr == 0)
+                {
+                    lost_frame_adr = slave_adr;
+                }
+                else
+                {
+                    if(lost_frame_adr == slave_adr)
+                    {
+                        lost_frame_cnt++;
+                    }
+                }
+            }
+        }
+        else
+        {
+            number_of_r_zone = NUMBER_OF_R_ZONE;
+            number_of_l_zone = NUMBER_OF_L_ZONE;
+        }
+        if(lost_frame_cnt > LOST_FRAME_TRY_COUNT)
+        {
+            SOFT_RST = 0x55;//FAIL RESTART
+            while(1);
+        }
+    }
 }
 
 /*-----------------------------------------------------------*/
@@ -941,7 +1012,7 @@ static void vI2CSlaveRx(void *pvParameters)
             vTaskDelay(portTICK_TO_MS(10));
             if(!PB2)
             {
-                vTaskDelay(portTICK_TO_MS(10));
+                //vTaskDelay(portTICK_TO_MS(10));
                 if(!PB2)
                 {
                     TRISB = 0x04;
@@ -957,7 +1028,7 @@ static void vI2CSlaveRx(void *pvParameters)
             vTaskDelay(portTICK_TO_MS(10));
             if(!PB3)
             {
-                vTaskDelay(portTICK_TO_MS(10));
+                //vTaskDelay(portTICK_TO_MS(10));
                 if(!PB3)
                 {
                     TRISB = 0x08;
@@ -972,12 +1043,19 @@ static void vI2CSlaveRx(void *pvParameters)
         vTaskDelay(portTICK_TO_MS(10));
     }
 
-    vTaskDelay(portTICK_TO_MS(600));
+    //vTaskDelay(portTICK_TO_MS(600));
+
+    if(state_r)
+    {
+        key_press = KEY_WARM_MIN;
+        xSemaphoreGive(xKeySemaphore);
+    }
 
     for(;;)
     {
         if(xSemaphoreTake(xSlaveReceivedSemaphore, portMAX_DELAY) == pdPASS)
         {
+            PE0 = 1;
             for(uint8_t i = 0; i < 7; i++)
             {
                 if(xQueueReceive(xSlaveReceivedQueue, &RxByte, 0) == (portBASE_TYPE) pdTRUE)
@@ -1037,6 +1115,7 @@ static void vI2CSlaveRx(void *pvParameters)
                 }
             }
             xQueueReset(xSlaveReceivedQueue);
+            PE0 = 0;
         }
     }
 }
@@ -1048,18 +1127,11 @@ static void vI2CSlaveTx(void *pvParameters)
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    vTaskDelay(portTICK_TO_MS(600));
-
-    if(state_r)
-    {
-        key_press = KEY_WARM_MIN;
-        xSemaphoreGive(xKeySemaphore);
-    }
-    vTaskDelay(portTICK_TO_MS(10));
+    //vTaskDelay(portTICK_TO_MS(600));
 
     for(;;)
     {
-        if(xSemaphoreTake(xSlaveTransmidSemaphore, portMAX_DELAY) == pdPASS)
+        if(xSemaphoreTake(xSlaveTransmidSemaphore, portTICK_TO_MS(600)) == pdPASS)
         {
             PE0 = 1;
             xQueueReset(xSlaveTransmidQueue);
@@ -1077,6 +1149,19 @@ static void vI2CSlaveTx(void *pvParameters)
             }
             xSemaphoreGive(xKeySemaphore);
             PE0 = 0;
+        }
+        else if(!PB2)
+        {
+            vTaskDelay(portTICK_TO_MS(10));
+            if(!PB2)
+            {
+                vTaskDelay(portTICK_TO_MS(10));
+                if(!PB2)
+                {
+                    SOFT_RST = 0x55;    //LOST MSG RESTART
+                    while(1);
+                }
+            }
         }
     }
 }
