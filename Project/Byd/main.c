@@ -328,6 +328,7 @@ static void prvSetupHardware(void)
     TRISH &= ~0x1;
     DATAH &= ~0x1;
     TRISA &= ~0x1;
+    TRISB = 0x0C;
 
     prvSetupSystemClock();
 }
@@ -826,12 +827,12 @@ bool Sent_Read_Adr(uint8_t adr)
     return false;
 }
 /*-----------------------------------------------------------*/
-#define NUMBER_OF_R_ZONE 0
-#define NUMBER_OF_L_ZONE 4
+#define NUMBER_OF_R_ZONE 4
+#define NUMBER_OF_L_ZONE 0
 #define R_ZONE_OFFSET 8
-#define FRAME_TRY_COUNT 6
-#define LOST_FRAME_TRY_COUNT 27
-
+#define FRAME_TRY_COUNT 16
+#define LOST_FRAME_TRY_COUNT 32
+#ifdef MASTER_BOARD_ACTIVE
 static void vI2CMaster(void *pvParameters)
 {
     uint8_t slave_adr = 1;
@@ -850,7 +851,7 @@ static void vI2CMaster(void *pvParameters)
     xI2CMasterInitMinimal();
 
     PE2 = 0; // CLK = 0 // Clear L&R state for slave
-    vTaskDelay(portTICK_TO_MS(250));
+    vTaskDelay(portTICK_TO_MS(300));
     PE2 = 1;
 
     while(error == NO_FRAME_ERR)
@@ -989,7 +990,7 @@ static void vI2CMaster(void *pvParameters)
         }
     }
 }
-
+#else
 /*-----------------------------------------------------------*/
 bool state_r = false;
 static void vI2CSlaveRx(void *pvParameters)
@@ -999,11 +1000,11 @@ static void vI2CSlaveRx(void *pvParameters)
     uint8_t ret_slider_level;
     uint8_t leds[3];
     uint16_t crc;
+    uint8_t rst_count = 0;
     Frame_t frame = NO_FRAME_TYPE;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    TRISB = 0x0C;
     PB4 = 0; // Right
     PB5 = 0; // Left
     PB6 = 0;
@@ -1016,13 +1017,8 @@ static void vI2CSlaveRx(void *pvParameters)
             vTaskDelay(portTICK_TO_MS(10));
             if(!PB2)
             {
-                //vTaskDelay(portTICK_TO_MS(10));
                 if(!PB2)
                 {
-                    //TRISB = 0x04;
-                    //PB3 = 0;
-                    // PB4 = 1; // left
-                    // PB5 = 0; // right
                     PB4 = 1; // Left
                     PB5 = 0; // Right
                     while(!PB2)
@@ -1042,13 +1038,8 @@ static void vI2CSlaveRx(void *pvParameters)
             vTaskDelay(portTICK_TO_MS(10));
             if(!PB3)
             {
-                //vTaskDelay(portTICK_TO_MS(10));
                 if(!PB3)
                 {
-                    //TRISB = 0x08;
-                    //PB2 = 0;
-                    // PB4 = 0; // Left
-                    // PB5 = 1; // Right
                     PB4 = 0; // Left
                     PB5 = 1; // Right
                     while(!PB3)
@@ -1072,10 +1063,17 @@ static void vI2CSlaveRx(void *pvParameters)
         key_press = KEY_WARM_MIN;
         xSemaphoreGive(xKeySemaphore);
     }
+    else
+    {
+        key_press = KEY_TIMER_ZONE;
+        xSemaphoreGive(xKeySemaphore);
+    }
+
+    xQueueReset(xSlaveReceivedQueue);
 
     for(;;)
     {
-        if(xSemaphoreTake(xSlaveReceivedSemaphore, portMAX_DELAY) == pdPASS)
+        if(xSemaphoreTake(xSlaveReceivedSemaphore, portTICK_TO_MS(10)) == pdPASS)
         {
             PE0 = 1;
             for(uint8_t i = 0; i < 7; i++)
@@ -1120,9 +1118,6 @@ static void vI2CSlaveRx(void *pvParameters)
                                         }
                                         break;
                                     case NEXT_LINK_FRAME:
-                                        //TRISB = 0x0C;
-                                        //PB4 = 1; // bypass
-                                        //PB5 = 1;
                                         key_press = KEY_WARM_MAX;
                                         xSemaphoreGive(xKeySemaphore);
                                         if(state_r)
@@ -1151,6 +1146,18 @@ static void vI2CSlaveRx(void *pvParameters)
             xQueueReset(xSlaveReceivedQueue);
             PE0 = 0;
         }
+        else if(!PB3 || !PB2)
+        {
+            if(++rst_count > 3)
+            {
+                SOFT_RST = 0x55;    //LOST MSG RESTART
+                while(1);
+            }
+        }
+        else
+        {
+            rst_count = 0;
+        }
     }
 }
 /*-----------------------------------------------------------*/
@@ -1161,11 +1168,9 @@ static void vI2CSlaveTx(void *pvParameters)
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    //vTaskDelay(portTICK_TO_MS(600));
-
     for(;;)
     {
-        if(xSemaphoreTake(xSlaveTransmidSemaphore, portTICK_TO_MS(600)) == pdPASS)
+        if(xSemaphoreTake(xSlaveTransmidSemaphore, portTICK_TO_MS(2000)) == pdPASS)
         {
             PE0 = 1;
             xQueueReset(xSlaveTransmidQueue);
@@ -1184,19 +1189,6 @@ static void vI2CSlaveTx(void *pvParameters)
             xSemaphoreGive(xKeySemaphore);
             PE0 = 0;
         }
-        // else if(!PB2 || !PB3) // PB3 eklenecek !!!!
-        // {
-        //     vTaskDelay(portTICK_TO_MS(10));
-        //     if(!PB2 || !PB3)
-        //     {
-        //         vTaskDelay(portTICK_TO_MS(10));
-        //         if(!PB2 || !PB3)
-        //         {
-        //             SOFT_RST = 0x55;    //LOST MSG RESTART
-        //             while(1);
-        //         }
-        //     }
-        // }
         else if(vI2CSlaveAddrGet() != 0x7F)
         {
             SOFT_RST = 0x55;    //LOST MSG RESTART
@@ -1205,4 +1197,4 @@ static void vI2CSlaveTx(void *pvParameters)
     }
 }
 /*-----------------------------------------------------------*/
-
+#endif
