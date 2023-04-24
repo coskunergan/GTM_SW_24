@@ -112,6 +112,8 @@ void vI2CISR(void) interrupt(10)
     portBASE_TYPE xHigherPriorityTaskWoken = pdFALSE;
 
     portENTER_CRITICAL();
+    PE0 = 1;// TEST
+    for(volatile int i = 0; i < 2; i++);
     {
         ucOriginalSFRPage = SFRPAGE;
         IRCON1 &= ~0x08;
@@ -127,17 +129,16 @@ void vI2CISR(void) interrupt(10)
         if((IICSTAT & 0x10) == 0)
         {
             I2CSlaveReceivedBufferIndex = 0;
-            I2CSlaveTransmidBufferIndex = 1;
+            I2CSlaveTransmidBufferIndex = 0;
 
             if(IICSTAT & 0x20)
             {
-                PE0 = 1;// TEST
                 if(xQueueReceiveFromISR(xSlaveTransmidQueue, &temp, &xHigherPriorityTaskWoken) == (portBASE_TYPE) pdTRUE)
                 {
                     IICBUF = temp;
                 }
                 IICCON |= 0x04;
-                PE0 = 0;// TEST
+                ++I2CSlaveTransmidBufferIndex;
             }
             else
             {
@@ -148,14 +149,17 @@ void vI2CISR(void) interrupt(10)
         {
             if(IICSTAT & 0x20)// RW
             {
-                PE0 = 1; // TEST
                 if(xQueueReceiveFromISR(xSlaveTransmidQueue, &temp, &xHigherPriorityTaskWoken) == (portBASE_TYPE) pdTRUE)
                 {
                     IICBUF = temp;
                 }
                 IICCON |= 0x04;
                 ++I2CSlaveTransmidBufferIndex;
-                PE0 = 0;// TEST
+                if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
+                {
+                    I2CSlaveTransmidBufferIndex = 0;
+                    xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
+                }
             }
             else
             {
@@ -169,14 +173,14 @@ void vI2CISR(void) interrupt(10)
                         xSemaphoreGiveFromISR(xSlaveReceivedSemaphore, &xHigherPriorityTaskWoken);
                     }
                 }
-                else
-                {
-                    if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
-                    {
-                        I2CSlaveTransmidBufferIndex = 0;
-                        xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
-                    }
-                }
+                // else
+                // {
+                //     if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
+                //     {
+                //         I2CSlaveTransmidBufferIndex = 0;
+                //         xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
+                //     }
+                // }
             }
         }
         IICCON |= 0x04;
@@ -186,6 +190,7 @@ void vI2CISR(void) interrupt(10)
         }
         SFRPAGE = ucOriginalSFRPage;
     }
+    PE0 = 0;// TEST
     portEXIT_CRITICAL();
 }
 
