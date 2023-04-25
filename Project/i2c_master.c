@@ -82,7 +82,7 @@ static uint8_t ReceiveByte()
 
     IN_SDA();
 
-    Delay(60);
+    Delay(100);
 
     for(i = 0; i < 8; i++)
     {
@@ -115,7 +115,7 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
 {
     uint8_t i;
 
-    Delay(1);
+    Delay(100);
 
     for(i = 0; i < 8; i++)
     {
@@ -141,6 +141,8 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
 
     IN_SDA();
     SET_SCL();
+
+    Delay(1);
 
     i = 32;
     while((--i) && SDA())

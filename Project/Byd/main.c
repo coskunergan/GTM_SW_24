@@ -852,8 +852,8 @@ bool Sent_Read_Adr(uint8_t adr)
 #define NUMBER_OF_R_ZONE 4
 #define NUMBER_OF_L_ZONE 0
 #define R_ZONE_OFFSET 8
-#define FRAME_TRY_COUNT 32
-#define LOST_FRAME_TRY_COUNT 32
+#define FRAME_TRY_COUNT 8
+#define LOST_FRAME_TRY_COUNT 8
 #ifdef MASTER_BOARD_ACTIVE
 static void vI2CMaster(void *pvParameters)
 {
@@ -873,8 +873,10 @@ static void vI2CMaster(void *pvParameters)
     xI2CMasterInitMinimal();
 
     PE2 = 0; // CLK = 0 // Clear L&R state for slave
-    vTaskDelay(portTICK_TO_MS(350));
+    vTaskDelay(portTICK_TO_MS(300));
     PE2 = 1;
+
+    vTaskDelay(portTICK_TO_MS(30));
 
     while(error == NO_FRAME_ERR)
     {
@@ -1156,7 +1158,6 @@ static void vI2CSlaveRx(void *pvParameters)
                         break;
                 }
             }
-            xQueueReset(xSlaveTransmidQueue);
             xQueueReset(xSlaveReceivedQueue);
         }
         else if(!PB3 || !PB2)
@@ -1185,6 +1186,8 @@ static void vI2CSlaveTx(void *pvParameters)
 
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
+
+    xSemaphoreGive(xSlaveTransmidSemaphore);// reload
 
     for(;;)
     {
