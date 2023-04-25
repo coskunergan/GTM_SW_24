@@ -86,7 +86,8 @@ SemaphoreHandle_t xSlaveTransmidSemaphore;
 extern QueueHandle_t xSlaveReceivedQueue;
 extern QueueHandle_t xSlaveTransmidQueue;
 
-static TouchKey_t key_press;
+static TouchKey_t key_press = KEY_UNDEFINE;
+static TouchKey_t key_command = KEY_UNDEFINE;
 
 static uint8_t key_long_press_count;
 
@@ -110,7 +111,7 @@ typedef enum
 typedef struct
 {
     Frame_t frame;
-    uint8_t ret_value;
+    uint8_t slider_fb;
     uint8_t led1;
     uint8_t led2;
     uint8_t led3;
@@ -238,6 +239,8 @@ typedef enum
 } Tone_t;
 
 static Tone_t sel_tone;
+Tx_Frame_t tx_buffer;
+Rx_Frame_t rx_buffer;
 
 #define BUZZER_ACTIVE(ton)              \
 {                                       \
@@ -453,48 +456,50 @@ static void vProcces(void *pvParameters)
     {
         CTK_Procces();
 
-        vTaskDelay(portTICK_TO_MS(1000));
+        vTaskDelay(portTICK_TO_MS(100));
 
-        // key_press = Get_Key_Table((uint64_t)((uint64_t)keys_flag_h << 32) | keys_flag_l);
+        key_press = Get_Key_Table((uint64_t)((uint64_t)keys_flag_h << 32) | keys_flag_l);
 
-        // if(key_press == KEY_RELEASE)
-        // {
-        //     key_long_press_count = 0;
-        // }
-        // else if(key_long_press_count >= KEY_LONG_PRESS_COUNT_LIMIT)
-        // {
-        //     switch(key_press)
-        //     {
-        //         case KEY_POWER:
-        //             key_press = KEY_POWER_LONG;
-        //             break;
-        //         case KEY_LOCK:
-        //             key_press = KEY_LOCK_LONG;
-        //             break;
-        //         case KEY_TIMER_INC:
-        //             key_press = KEY_TIMER_INC_LONG;
-        //             if(temp_count != key_long_press_count)
-        //             {
-        //                 key_memory = KEY_RELEASE;
-        //             }
-        //             break;
-        //         case KEY_TIMER_DEC:
-        //             key_press = KEY_TIMER_DEC_LONG;
-        //             if(temp_count != key_long_press_count)
-        //             {
-        //                 key_memory = KEY_RELEASE;
-        //             }
-        //             break;
-        //         default:
-        //             break;
-        //     }
-        // }
-        // if(key_memory != key_press)
-        // {
-        //     temp_count = key_long_press_count;
-        //     key_memory = key_press;
-        //     xSemaphoreGive(xKeySemaphore);
-        // }
+        tx_buffer.touch = key_press;
+
+        if(key_press == KEY_RELEASE)
+        {
+            key_long_press_count = 0;
+        }
+        else if(key_long_press_count >= KEY_LONG_PRESS_COUNT_LIMIT)
+        {
+            switch(key_press)
+            {
+                case KEY_POWER:
+                    key_press = KEY_POWER_LONG;
+                    break;
+                case KEY_LOCK:
+                    key_press = KEY_LOCK_LONG;
+                    break;
+                case KEY_TIMER_INC:
+                    key_press = KEY_TIMER_INC_LONG;
+                    if(temp_count != key_long_press_count)
+                    {
+                        key_memory = KEY_RELEASE;
+                    }
+                    break;
+                case KEY_TIMER_DEC:
+                    key_press = KEY_TIMER_DEC_LONG;
+                    if(temp_count != key_long_press_count)
+                    {
+                        key_memory = KEY_RELEASE;
+                    }
+                    break;
+                default:
+                    break;
+            }
+        }
+        if(key_memory != key_press)
+        {
+            temp_count = key_long_press_count;
+            key_memory = key_press;
+            xSemaphoreGive(xKeySemaphore);
+        }
     }
 }
 /*-----------------------------------------------------------*/
@@ -524,6 +529,11 @@ static void vKeyRunner(void *pvParameters)
     {
         if(xSemaphoreTake(xKeySemaphore, portMAX_DELAY) == pdPASS)
         {
+            if(key_command != KEY_UNDEFINE)
+            {
+                key_press = key_command;
+                key_command = KEY_UNDEFINE;
+            }
 #ifdef MASTER_BOARD_ACTIVE
             if(key_press == KEY_POWER_LONG)
             {
@@ -604,7 +614,7 @@ static void vKeyRunner(void *pvParameters)
                 if((key_press >= KEY_SLIDER_0) && (key_press <= KEY_SLIDER_P))
                 {
                     slider_value = key_press - KEY_SLIDER_0;
-
+                    tx_buffer.slider = slider_value;
                     Display_BarWrite(CHIP_WHITE, 10, true);
                     Display_BarWrite(CHIP_RED, 10, false);
                     Display_SliderWrite(CHIP_WHITE, 10, true);
@@ -660,105 +670,105 @@ static void vKeyRunner(void *pvParameters)
                             break;
                     }
                 }
-                else if(key_press == KEY_PAUSE)
-                {
-                    Display_IconToggle(RED_PAUSE);
-                    Display_IconToggle(WHITE_PAUSE);
-                    BUZZER_ACTIVE(TONE_PAUSE);
-                }
-                else if(key_press == KEY_LOCK_LONG)
-                {
-                    Display_IconToggle(RED_LOCK);
-                    Display_IconToggle(WHITE_LOCK);
-                    BUZZER_ACTIVE(TONE_LOCK);
-                }
-                else if(key_press == KEY_TIMER_ZONE)
-                {
-                    Display_IconToggle(RED_TIMER_ZONE);
-                    Display_IconToggle(WHITE_TIMER_ZONE);
-                    Display_IconToggle(WHITE_NO_PAN);
-                    Display_IconToggle(WHITE_HEAT);
-                }
-                else if(key_press == KEY_WARM_MIN)
-                {
-                    Display_IconToggle(RED_WARM_MIN);
-                    Display_IconToggle(WHITE_WARM_MIN);
-                }
-                else if(key_press == KEY_WARM_MID)
-                {
-                    Display_IconToggle(RED_WARM_MID);
-                    Display_IconToggle(WHITE_WARM_MID);
-                }
-                else if(key_press == KEY_WARM_MAX)
-                {
-                    Display_IconToggle(RED_WARM_MAX);
-                    Display_IconToggle(WHITE_WARM_MAX);
-                }
-                else if(key_press == KEY_TIMER_INC)
-                {
-                    if(display_value < 99)
-                    {
-                        display_value++;
-                    }
-                    Display_CharacterWrite(DISP_LOW, display_value % 10);
-                    Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
-                    Display_IconToggle(RED_TIMER_INC);
-                    Display_IconToggle(WHITE_TIMER_INC);
-                    BUZZER_ACTIVE(TONE_BEEP);
-                }
-                else if(key_press == KEY_TIMER_INC_LONG)
-                {
-                    if(display_value <= 89)
-                    {
-                        display_value += 10;
-                    }
-                    else
-                    {
-                        display_value = 99;
-                    }
-                    Display_CharacterWrite(DISP_LOW, display_value % 10);
-                    Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
-                    Display_IconToggle(RED_TIMER_INC);
-                    Display_IconToggle(WHITE_TIMER_INC);
-                    BUZZER_ACTIVE(TONE_BEEP);
-                }
-                else if(key_press == KEY_TIMER_MINDER)
-                {
-                    display_value = 10;
-                    Display_CharacterWrite(DISP_LOW, display_value % 10);
-                    Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
-                    Display_IconToggle(RED_TIMER_MINDER);
-                    Display_IconToggle(WHITE_TIMER_MINDER);
-                    BUZZER_ACTIVE(TONE_BEEP);
-                }
-                else if(key_press == KEY_TIMER_DEC)
-                {
-                    if(display_value)
-                    {
-                        display_value--;
-                    }
-                    Display_CharacterWrite(DISP_LOW, display_value % 10);
-                    Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
-                    Display_IconToggle(RED_TIMER_DEC);
-                    Display_IconToggle(WHITE_TIMER_DEC);
-                    BUZZER_ACTIVE(TONE_BEEP);
-                }
-                else if(key_press == KEY_TIMER_DEC_LONG)
-                {
-                    if(display_value >= 10)
-                    {
-                        display_value -= 10;
-                    }
-                    else
-                    {
-                        display_value = 0;
-                    }
-                    Display_CharacterWrite(DISP_LOW, display_value % 10);
-                    Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
-                    Display_IconToggle(RED_TIMER_DEC);
-                    Display_IconToggle(WHITE_TIMER_DEC);
-                    BUZZER_ACTIVE(TONE_BEEP);
-                }
+                // else if(key_press == KEY_PAUSE)
+                // {
+                //     Display_IconToggle(RED_PAUSE);
+                //     Display_IconToggle(WHITE_PAUSE);
+                //     BUZZER_ACTIVE(TONE_PAUSE);
+                // }
+                // else if(key_press == KEY_LOCK_LONG)
+                // {
+                //     Display_IconToggle(RED_LOCK);
+                //     Display_IconToggle(WHITE_LOCK);
+                //     BUZZER_ACTIVE(TONE_LOCK);
+                // }
+                // else if(key_press == KEY_TIMER_ZONE)
+                // {
+                //     Display_IconToggle(RED_TIMER_ZONE);
+                //     Display_IconToggle(WHITE_TIMER_ZONE);
+                //     Display_IconToggle(WHITE_NO_PAN);
+                //     Display_IconToggle(WHITE_HEAT);
+                // }
+                // else if(key_press == KEY_WARM_MIN)
+                // {
+                //     Display_IconToggle(RED_WARM_MIN);
+                //     Display_IconToggle(WHITE_WARM_MIN);
+                // }
+                // else if(key_press == KEY_WARM_MID)
+                // {
+                //     Display_IconToggle(RED_WARM_MID);
+                //     Display_IconToggle(WHITE_WARM_MID);
+                // }
+                // else if(key_press == KEY_WARM_MAX)
+                // {
+                //     Display_IconToggle(RED_WARM_MAX);
+                //     Display_IconToggle(WHITE_WARM_MAX);
+                // }
+                // else if(key_press == KEY_TIMER_INC)
+                // {
+                //     if(display_value < 99)
+                //     {
+                //         display_value++;
+                //     }
+                //     Display_CharacterWrite(DISP_LOW, display_value % 10);
+                //     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
+                //     Display_IconToggle(RED_TIMER_INC);
+                //     Display_IconToggle(WHITE_TIMER_INC);
+                //     BUZZER_ACTIVE(TONE_BEEP);
+                // }
+                // else if(key_press == KEY_TIMER_INC_LONG)
+                // {
+                //     if(display_value <= 89)
+                //     {
+                //         display_value += 10;
+                //     }
+                //     else
+                //     {
+                //         display_value = 99;
+                //     }
+                //     Display_CharacterWrite(DISP_LOW, display_value % 10);
+                //     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
+                //     Display_IconToggle(RED_TIMER_INC);
+                //     Display_IconToggle(WHITE_TIMER_INC);
+                //     BUZZER_ACTIVE(TONE_BEEP);
+                // }
+                // else if(key_press == KEY_TIMER_MINDER)
+                // {
+                //     display_value = 10;
+                //     Display_CharacterWrite(DISP_LOW, display_value % 10);
+                //     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
+                //     Display_IconToggle(RED_TIMER_MINDER);
+                //     Display_IconToggle(WHITE_TIMER_MINDER);
+                //     BUZZER_ACTIVE(TONE_BEEP);
+                // }
+                // else if(key_press == KEY_TIMER_DEC)
+                // {
+                //     if(display_value)
+                //     {
+                //         display_value--;
+                //     }
+                //     Display_CharacterWrite(DISP_LOW, display_value % 10);
+                //     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
+                //     Display_IconToggle(RED_TIMER_DEC);
+                //     Display_IconToggle(WHITE_TIMER_DEC);
+                //     BUZZER_ACTIVE(TONE_BEEP);
+                // }
+                // else if(key_press == KEY_TIMER_DEC_LONG)
+                // {
+                //     if(display_value >= 10)
+                //     {
+                //         display_value -= 10;
+                //     }
+                //     else
+                //     {
+                //         display_value = 0;
+                //     }
+                //     Display_CharacterWrite(DISP_LOW, display_value % 10);
+                //     Display_CharacterWrite(DISP_HIGH, (display_value / 10) % 10);
+                //     Display_IconToggle(RED_TIMER_DEC);
+                //     Display_IconToggle(WHITE_TIMER_DEC);
+                //     BUZZER_ACTIVE(TONE_BEEP);
+                // }
             }
             xSemaphoreGive(xDisplaySemaphore);
         }
@@ -1044,9 +1054,11 @@ void send_debug(uint8_t dta)
 bool state_r = false;
 static void vI2CSlaveRx(void *pvParameters)
 {
-    Rx_Frame_t rx_buffer;
+    uint8_t mem_led1 = 0;
+    uint8_t mem_led2 = 0;
+    uint8_t mem_led3 = 0;
     uint16_t crc;
-    uint8_t rst_count = 0;
+    uint8_t i, rst_count = 0;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
@@ -1133,11 +1145,11 @@ static void vI2CSlaveRx(void *pvParameters)
                     case SET_ADR_FRAME:
                         if(state_r)
                         {
-                            vI2CSlaveAddrSet(rx_buffer.ret_value + R_ZONE_OFFSET);
+                            vI2CSlaveAddrSet(rx_buffer.slider_fb + R_ZONE_OFFSET);
                         }
                         else
                         {
-                            vI2CSlaveAddrSet(rx_buffer.ret_value);
+                            vI2CSlaveAddrSet(rx_buffer.slider_fb);
                         }
                         break;
                     case NEXT_LINK_FRAME:
@@ -1153,6 +1165,64 @@ static void vI2CSlaveRx(void *pvParameters)
                         }
                         break;
                     case WRITE_LED_FRAME:
+                        if((tx_buffer.slider != rx_buffer.slider_fb) && (rx_buffer.slider_fb != 0xFF))
+                        {
+                            key_command = rx_buffer.slider_fb - KEY_SLIDER_0;
+                            xSemaphoreGive(xKeySemaphore);
+                        }
+                        if(mem_led1 != rx_buffer.led1)
+                        {
+                            mem_led1 = rx_buffer.led1;
+                            for(i = 0; i < 8; i++)
+                            {
+                                if(rx_buffer.led1 & 0x1)
+                                {
+                                    Display_IconWrite(RED_WARM_MIN + i, true);
+                                }
+                                else
+                                {
+                                    Display_IconWrite(RED_WARM_MIN + i, false);
+                                }
+                                rx_buffer.led1 >>= 1;
+                            }
+                        }
+                        if(mem_led2 != rx_buffer.led2)
+                        {
+                            mem_led2 = rx_buffer.led2;
+                            for(i = 0; i < 8; i++)
+                            {
+                                if(rx_buffer.led2 & 0x1)
+                                {
+                                    Display_IconWrite(WHITE_WARM_MIN + i, true);
+                                }
+                                else
+                                {
+                                    Display_IconWrite(WHITE_WARM_MIN + i, false);
+                                }
+                                rx_buffer.led2 >>= 1;
+                            }
+
+                        }
+                        if(mem_led3 != rx_buffer.led3)
+                        {
+                            mem_led3 = rx_buffer.led3;
+                            if(rx_buffer.led3 & 0x1)
+                            {
+                                Display_IconWrite(RED_FUTURE_FONC_2, true);
+                            }
+                            else
+                            {
+                                Display_IconWrite(RED_FUTURE_FONC_2, false);
+                            }
+                            if(rx_buffer.led3 & 0x2)
+                            {
+                                Display_IconWrite(WHITE_FUTURE_FONC_2, true);
+                            }
+                            else
+                            {
+                                Display_IconWrite(WHITE_FUTURE_FONC_2, false);
+                            }
+                        }
                         break;
                     default:
                         break;
@@ -1177,7 +1247,6 @@ static void vI2CSlaveRx(void *pvParameters)
 /*-----------------------------------------------------------*/
 static void vI2CSlaveTx(void *pvParameters)
 {
-    Tx_Frame_t tx_buffer;
     uint16_t crc;
     uint8_t rst_cnt = 0;
 
@@ -1193,7 +1262,6 @@ static void vI2CSlaveTx(void *pvParameters)
     {
         if(xSemaphoreTake(xSlaveTransmidSemaphore, portTICK_TO_MS(2000)) == pdPASS)
         {
-            //PE0 = 1;
             rst_cnt = 0;
             xQueueReset(xSlaveTransmidQueue);
             xQueueSend(xSlaveTransmidQueue, &tx_buffer.slider, 0);
@@ -1212,7 +1280,6 @@ static void vI2CSlaveTx(void *pvParameters)
                 key_press = KEY_SLIDER_0 + vI2CSlaveAddrGet();
             }
             xSemaphoreGive(xKeySemaphore);
-            //PE0 = 0;
         }
         else if(vI2CSlaveAddrGet() != 0x7F)
         {
