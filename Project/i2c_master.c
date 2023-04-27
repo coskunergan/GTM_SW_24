@@ -118,8 +118,6 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
 {
     uint8_t i;
 
-    OUT_SDA();
-
     for(i = 0; i < 8; i++)
     {
         CLR_SCL();
@@ -150,12 +148,12 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
     {
         Delay(1);        
     }
-
+    
     CLR_SCL();
     Delay(1);
     CLR_SDA();
+    OUT_SDA();        
     Delay(1);
-
     return (i == 0);
 }
 
