@@ -537,12 +537,12 @@ static void vKeyRunner(void *pvParameters)
     //PE1 = PE2 = 1;
     Display_IconWrite(WHITE_POWER, true);
 #else
-    Display_IconWrite(WHITE_TIMER_ZONE, true);
-    Display_IconWrite(WHITE_WARM_MIN, true);
-    Display_IconWrite(WHITE_WARM_MID, true);
-    Display_IconWrite(WHITE_WARM_MAX, true);
-    Display_BarWrite(CHIP_WHITE, 10, true);
-    Display_SliderWrite(CHIP_WHITE, 10, true);
+    // Display_IconWrite(WHITE_TIMER_ZONE, true);
+    // Display_IconWrite(WHITE_WARM_MIN, true);
+    // Display_IconWrite(WHITE_WARM_MID, true);
+    // Display_IconWrite(WHITE_WARM_MAX, true);
+    // Display_BarWrite(CHIP_WHITE, 10, true);
+    // Display_SliderWrite(CHIP_WHITE, 10, true);
 #endif
     for(;;)
     {
@@ -898,14 +898,14 @@ void Sent_Leds_Frame(uint8_t adr)
 {
     buffer[0] = FRAME_WRITE_LEDS;
     buffer[1] = 0x10 + adr;
-    buffer[2] = 0x0;
-    buffer[3] = 0x0;
-    buffer[4] = 0x0;
+    buffer[2] = 0xFF;
+    buffer[3] = 0xFF;
+    buffer[4] = 0x3;
     uint16_t crc = CaclCRC16(buffer, 5);
     buffer[5] = crc & 0xFF;
     buffer[6] = crc >> 8;
     vI2CMasterWriteData(adr << 1, buffer, 7);
-    vTaskDelay(portTICK_TO_MS(20));
+    vTaskDelay(portTICK_TO_MS(10));
 }
 /*-----------------------------------------------------------*/
 bool Sent_Read_Adr(uint8_t adr)
@@ -1117,10 +1117,10 @@ static void vI2CMaster(void *pvParameters)
 /*-----------------------------------------------------------*/
 static void vI2CSlaveRx(void *pvParameters)
 {
-    uint8_t mem_led1 = 0;
-    uint8_t mem_led2 = 0;
-    uint8_t mem_led3 = 0;
-    uint8_t mem_mode = 0;
+    uint8_t mem_led1 = 0xAA;
+    uint8_t mem_led2 = 0xAA;
+    uint8_t mem_led3 = 0xAA;
+    uint8_t mem_mode = 0xAA;
     uint16_t crc;
     uint8_t i, rst_count = 0;
     /* Just to prevent compiler warnings. */
