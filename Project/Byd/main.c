@@ -108,10 +108,29 @@ typedef enum
     WRITE_LED_FRAME,
 } Frame_t;
 
+typedef enum
+{
+    SLIDER_OFF = 0,
+    SLIDER_DOUBLE_COLOR,
+    SLIDER_SINGLE_COLOR_RED,
+    SLIDER_SINGLE_COLOR_WHITE
+} SliderMode_t;
+
+typedef union
+{
+    uint8_t value;
+    struct
+    {
+        uint8_t slider : 4;
+        uint8_t mode  : 4;
+    } bits;
+} Slider_t;
+
+
 typedef struct
 {
     Frame_t frame;
-    uint8_t slider_fb;
+    Slider_t slider;
     uint8_t led1;
     uint8_t led2;
     uint8_t led3;
@@ -121,7 +140,7 @@ typedef struct
 
 typedef struct
 {
-    uint8_t slider;
+    Slider_t slider;
     uint8_t touch;
     uint8_t crc_l;
     uint8_t crc_h;
@@ -129,9 +148,21 @@ typedef struct
 
 typedef enum
 {
+    FRAME_ADR_SET = 1,
+    FRAME_NEXT_LINK,
+    FRAME_WRITE_LEDS
+} Frame_t;
+
+typedef enum
+{
     NO_FRAME_ERR = 0,
     LOST_CONNECT_ERR
 } FrameError_t;
+
+Tx_Frame_t tx_buffer;
+Rx_Frame_t rx_buffer;
+Slider_t slider_cmd;
+bool direction_state = false;
 
 const BuzzerTone_t power_up_tone[] =
 {
@@ -239,21 +270,13 @@ typedef enum
 } Tone_t;
 
 static Tone_t sel_tone;
-Tx_Frame_t tx_buffer;
-Rx_Frame_t rx_buffer;
+
 
 #define BUZZER_ACTIVE(ton)              \
 {                                       \
     sel_tone = ton;                     \
     xSemaphoreGive(xBuzzerSemaphore);   \
 }                                       \
-
-typedef enum
-{
-    FRAME_ADR_SET = 1,
-    FRAME_NEXT_LINK,
-    FRAME_WRITE_LEDS
-} Frame_t;
 
 /*
  * Setup the Byd microcontroller for its fastest operation.
@@ -402,9 +425,6 @@ static void vWdtClearTask(void *pvParameters)
         prvToggleOnBoardLED();
 
         key_long_press_count++;
-
-        //key_press = KEY_SLIDER_1;
-        //xSemaphoreGive(xKeySemaphore);
     }
 }
 /*-----------------------------------------------------------*/
@@ -455,8 +475,6 @@ static void vProcces(void *pvParameters)
     for(;;)
     {
         CTK_Procces();
-
-        vTaskDelay(portTICK_TO_MS(100));
 
         key_press = Get_Key_Table((uint64_t)((uint64_t)keys_flag_h << 32) | keys_flag_l);
 
@@ -513,6 +531,7 @@ static void vKeyRunner(void *pvParameters)
     (void) pvParameters;
 
     vSemaphoreCreateBinary(xKeySemaphore);
+    xSemaphoreGive(xKeySemaphore);
 
 #ifdef MASTER_BOARD_ACTIVE
     //PE1 = PE2 = 1;
@@ -611,10 +630,39 @@ static void vKeyRunner(void *pvParameters)
             if(power_state)
 #endif
             {
-                if((key_press >= KEY_SLIDER_0) && (key_press <= KEY_SLIDER_P))
+                if(slider_cmd.bits.mode == SLIDER_OFF)
+                {
+                    Display_BarWrite(CHIP_WHITE, 10, false);
+                    Display_BarWrite(CHIP_RED, 10, false);
+                    Display_SliderWrite(CHIP_WHITE, 10, false);
+                    Display_SliderWrite(CHIP_RED, 10, false);
+                    Display_IconWrite(RED_BAR_0, false);
+                    Display_IconWrite(WHITE_BAR_0, false);
+                    Display_IconWrite(RED_BAR_1, false);
+                    Display_IconWrite(WHITE_BAR_1, false);
+                    Display_IconWrite(RED_BAR_2, false);
+                    Display_IconWrite(WHITE_BAR_2, false);
+                    Display_IconWrite(RED_BAR_3, false);
+                    Display_IconWrite(WHITE_BAR_3, false);
+                    Display_IconWrite(RED_BAR_4, false);
+                    Display_IconWrite(WHITE_BAR_4, false);
+                    Display_IconWrite(RED_BAR_5, false);
+                    Display_IconWrite(WHITE_BAR_5, false);
+                    Display_IconWrite(RED_BAR_6, false);
+                    Display_IconWrite(WHITE_BAR_6, false);
+                    Display_IconWrite(RED_BAR_7, false);
+                    Display_IconWrite(WHITE_BAR_7, false);
+                    Display_IconWrite(RED_BAR_8, false);
+                    Display_IconWrite(WHITE_BAR_8, false);
+                    Display_IconWrite(RED_BAR_9, false);
+                    Display_IconWrite(WHITE_BAR_9, false);
+                    Display_IconWrite(RED_BAR_P, false);
+                    Display_IconWrite(WHITE_BAR_P, false);
+                }
+                else if((key_press >= KEY_SLIDER_0) && (key_press <= KEY_SLIDER_P))
                 {
                     slider_value = key_press - KEY_SLIDER_0;
-                    tx_buffer.slider = slider_value;
+                    tx_buffer.slider.bits.slider = slider_value;
                     Display_BarWrite(CHIP_WHITE, 10, true);
                     Display_BarWrite(CHIP_RED, 10, false);
                     Display_SliderWrite(CHIP_WHITE, 10, true);
@@ -846,6 +894,20 @@ void Sent_Next_Link(uint8_t adr)
     vTaskDelay(portTICK_TO_MS(20));
 }
 /*-----------------------------------------------------------*/
+void Sent_Leds_Frame(uint8_t adr)
+{
+    buffer[0] = FRAME_WRITE_LEDS;
+    buffer[1] = 0x10 + adr;
+    buffer[2] = 0x0;
+    buffer[3] = 0x0;
+    buffer[4] = 0x0;
+    uint16_t crc = CaclCRC16(buffer, 5);
+    buffer[5] = crc & 0xFF;
+    buffer[6] = crc >> 8;
+    vI2CMasterWriteData(adr << 1, buffer, 7);
+    vTaskDelay(portTICK_TO_MS(20));
+}
+/*-----------------------------------------------------------*/
 bool Sent_Read_Adr(uint8_t adr)
 {
     buffer[2] = buffer[3] = 0;
@@ -859,11 +921,12 @@ bool Sent_Read_Adr(uint8_t adr)
     return false;
 }
 /*-----------------------------------------------------------*/
-#define NUMBER_OF_R_ZONE 4
-#define NUMBER_OF_L_ZONE 0
+#define NUMBER_OF_R_ZONE 0
+#define NUMBER_OF_L_ZONE 4
 #define R_ZONE_OFFSET 8
 #define FRAME_TRY_COUNT 8
 #define LOST_FRAME_TRY_COUNT 8
+
 #ifdef MASTER_BOARD_ACTIVE
 static void vI2CMaster(void *pvParameters)
 {
@@ -969,6 +1032,7 @@ static void vI2CMaster(void *pvParameters)
                     lost_frame_cnt = 0;
                     lost_frame_adr = 0;
                 }
+                Sent_Leds_Frame(slave_adr);
             }
             else
             {
@@ -996,6 +1060,7 @@ static void vI2CMaster(void *pvParameters)
                     lost_frame_cnt = 0;
                     lost_frame_adr = 0;
                 }
+                Sent_Leds_Frame(slave_adr);
             }
             else
             {
@@ -1026,37 +1091,36 @@ static void vI2CMaster(void *pvParameters)
 }
 #else
 /*-----------------------------------------------------------*/
-void send_debug(uint8_t dta)
-{
-    TRISB &= (~0x08);
-    PB3 = 1;
-    PE0 = 0;
-    for(volatile uint8_t t = 0 ; t < 10; t++);
-
-    for(uint8_t i = 0 ; i < 8; i++)
-    {
-        if(dta & 0x80)
-        {
-            PB3 = 1;
-        }
-        else
-        {
-            PB3 = 0;
-        }
-        dta <<= 1;
-        PE0 = 1;
-        for(volatile uint8_t t = 0 ; t < 10; t++);
-        PE0 = 0;
-        for(volatile uint8_t t = 0 ; t < 10; t++);
-    }
-}
+// void send_debug(uint8_t dta)
+// {
+//     TRISB &= (~0x08);
+//     PB3 = 1;
+//     PE0 = 0;
+//     for(volatile uint8_t t = 0 ; t < 10; t++);
+//     for(uint8_t i = 0 ; i < 8; i++)
+//     {
+//         if(dta & 0x80)
+//         {
+//             PB3 = 1;
+//         }
+//         else
+//         {
+//             PB3 = 0;
+//         }
+//         dta <<= 1;
+//         PE0 = 1;
+//         for(volatile uint8_t t = 0 ; t < 10; t++);
+//         PE0 = 0;
+//         for(volatile uint8_t t = 0 ; t < 10; t++);
+//     }
+// }
 /*-----------------------------------------------------------*/
-bool state_r = false;
 static void vI2CSlaveRx(void *pvParameters)
 {
     uint8_t mem_led1 = 0;
     uint8_t mem_led2 = 0;
     uint8_t mem_led3 = 0;
+    uint8_t mem_mode = 0;
     uint16_t crc;
     uint8_t i, rst_count = 0;
     /* Just to prevent compiler warnings. */
@@ -1107,23 +1171,12 @@ static void vI2CSlaveRx(void *pvParameters)
                     PB5 = 0; // Right
                     PB6 = 0;
                     PB7 = 1;
-                    state_r = true;
+                    direction_state = true;
                     break;
                 }
             }
         }
         vTaskDelay(portTICK_TO_MS(10));
-    }
-
-    if(state_r)
-    {
-        key_press = KEY_WARM_MIN;
-        xSemaphoreGive(xKeySemaphore);
-    }
-    else
-    {
-        key_press = KEY_TIMER_ZONE;
-        xSemaphoreGive(xKeySemaphore);
     }
 
     xQueueReset(xSlaveReceivedQueue);
@@ -1132,28 +1185,32 @@ static void vI2CSlaveRx(void *pvParameters)
     {
         if(xSemaphoreTake(xSlaveReceivedSemaphore, portTICK_TO_MS(10)) == pdPASS)
         {
-            uint8_t *ptr = (uint8_t *)rx_buffer;
-            while(xQueueReceive(xSlaveReceivedQueue, ptr++, 0) == (portBASE_TYPE) pdTRUE);
+            uint8_t index = 0;
+            while(xQueueReceive(xSlaveReceivedQueue, (uint8_t *)rx_buffer + index, 0) == (portBASE_TYPE) pdTRUE)
+            {
+                if(++index > 6)
+                {
+                    break;
+                }
+            }
             crc = rx_buffer.crc_l;
             crc |= (uint16_t)rx_buffer.crc_h << 8;
             if(crc == CaclCRC16((uint8_t *)rx_buffer, 5))
             {
-                key_press = KEY_WARM_MAX;
-                xSemaphoreGive(xKeySemaphore);
                 switch(rx_buffer.frame)
                 {
                     case SET_ADR_FRAME:
-                        if(state_r)
+                        if(direction_state)
                         {
-                            vI2CSlaveAddrSet(rx_buffer.slider_fb + R_ZONE_OFFSET);
+                            vI2CSlaveAddrSet(rx_buffer.slider.value + R_ZONE_OFFSET);
                         }
                         else
                         {
-                            vI2CSlaveAddrSet(rx_buffer.slider_fb);
+                            vI2CSlaveAddrSet(rx_buffer.slider.value);
                         }
                         break;
                     case NEXT_LINK_FRAME:
-                        if(state_r)
+                        if(direction_state)
                         {
                             PB4 = 0; // Left
                             PB5 = 1; // Right
@@ -1165,9 +1222,16 @@ static void vI2CSlaveRx(void *pvParameters)
                         }
                         break;
                     case WRITE_LED_FRAME:
-                        if((tx_buffer.slider != rx_buffer.slider_fb) && (rx_buffer.slider_fb != 0xFF))
+                        slider_cmd.value = rx_buffer.slider.value;
+                        if(mem_mode != slider_cmd.bits.mode)
                         {
-                            key_command = rx_buffer.slider_fb - KEY_SLIDER_0;
+                            mem_mode = slider_cmd.bits.mode;
+                            key_command = tx_buffer.slider.bits.slider + KEY_SLIDER_0;
+                            xSemaphoreGive(xKeySemaphore);
+                        }
+                        if(tx_buffer.slider.bits.slider != slider_cmd.bits.slider && slider_cmd.bits.slider != 0xF)
+                        {
+                            key_command = slider_cmd.bits.slider + KEY_SLIDER_0;
                             xSemaphoreGive(xKeySemaphore);
                         }
                         if(mem_led1 != rx_buffer.led1)
@@ -1250,8 +1314,8 @@ static void vI2CSlaveTx(void *pvParameters)
     uint16_t crc;
     uint8_t rst_cnt = 0;
 
-    tx_buffer.slider = 0x55;
-    tx_buffer.touch = 0xAA;
+    tx_buffer.slider.value = 0;
+    tx_buffer.touch = 0;
 
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
@@ -1264,22 +1328,13 @@ static void vI2CSlaveTx(void *pvParameters)
         {
             rst_cnt = 0;
             xQueueReset(xSlaveTransmidQueue);
-            xQueueSend(xSlaveTransmidQueue, &tx_buffer.slider, 0);
+            xQueueSend(xSlaveTransmidQueue, &tx_buffer.slider.value, 0);
             xQueueSend(xSlaveTransmidQueue, &tx_buffer.touch, 0);
             crc = CaclCRC16((uint8_t *)tx_buffer, 2);
             tx_buffer.crc_l = crc & 0xFF;
             tx_buffer.crc_h = crc >> 8;
             xQueueSend(xSlaveTransmidQueue, &tx_buffer.crc_l, 0);
             xQueueSend(xSlaveTransmidQueue, &tx_buffer.crc_h, 0);
-            if(state_r)
-            {
-                key_press = KEY_SLIDER_0 + vI2CSlaveAddrGet() -  R_ZONE_OFFSET;
-            }
-            else
-            {
-                key_press = KEY_SLIDER_0 + vI2CSlaveAddrGet();
-            }
-            xSemaphoreGive(xKeySemaphore);
         }
         else if(vI2CSlaveAddrGet() != 0x7F)
         {

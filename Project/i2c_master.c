@@ -80,9 +80,13 @@ static uint8_t ReceiveByte()
     uint8_t i;
     uint8_t buffer = 0;
 
-    IN_SDA();
-
-    Delay(100);
+    IN_SDA();    
+    Delay(1);
+    i = 120;
+    while((--i) && SDA())
+    {
+        Delay(1);
+    }
 
     for(i = 0; i < 8; i++)
     {
@@ -103,7 +107,6 @@ static uint8_t ReceiveByte()
     CLR_SCL();
     Delay(1);
     OUT_SDA();
-    Delay(1);
     CLR_SDA();
 
     return (buffer);
@@ -115,7 +118,7 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
 {
     uint8_t i;
 
-    Delay(100);
+    OUT_SDA();
 
     for(i = 0; i < 8; i++)
     {
@@ -132,27 +135,24 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
         Delay(1);
         SET_SCL();
         Delay(1);
-
         dataToSend <<= 1;
     }
 
     CLR_SCL();
     Delay(1);
-
     IN_SDA();
+    Delay(1);
     SET_SCL();
-
     Delay(1);
 
-    i = 32;
+    i = 120;
     while((--i) && SDA())
     {
-        Delay(1);
+        Delay(1);        
     }
 
     CLR_SCL();
     Delay(1);
-    OUT_SDA();
     CLR_SDA();
     Delay(1);
 
@@ -176,7 +176,7 @@ static void Respond(uint8_t ACKSignal)
     }
     Delay(1);
     SET_SCL();
-    Delay(1);
+    Delay(2);
     CLR_SCL();
 }
 

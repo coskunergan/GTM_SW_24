@@ -61,38 +61,37 @@ void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxRxQueueLength, unsigned portB
         //PE4
         //PE5
         REG_ADDR = 0x1B;
-        REG_DATA |= 0x10;
+        REG_DATA |= 0x10; // SDA PullUp Enb
         REG_ADDR = 0x1B;
-        REG_DATA |= 0x20;
+        REG_DATA |= 0x20; // sCL PullUp Enb
         REG_ADDR = 0x27;
-        REG_DATA &= ~0x01;
+        REG_DATA &= ~0x01;// SDA Touch Disable 
         TRISE |= 0x10;
         REG_ADDR = 0x27;
-        REG_DATA &= ~0x02;
+        REG_DATA &= ~0x02; // SCL Touch Disable 
         TRISE |= 0x20;
-        REG_ADDR = 0x34;
-        REG_DATA &= ~(0x10);
-        REG_DATA |= (0x10 & (1 << 4));
+        REG_ADDR = 0x34;        
+        REG_DATA |= 0x10; // ChA Hw IIC
 #else
         //PC4
         //PC5
         REG_ADDR = 0x19;
-        REG_DATA |= 0x10;
+        REG_DATA |= 0x10; // SDA PullUp Enb
         REG_ADDR = 0x19;
-        REG_DATA |= 0x20;
-        REG_ADDR = 0x26;
-        REG_DATA &= ~0x40;
+        REG_DATA |= 0x20; // SCL PullUp Enb
+        REG_ADDR = 0x26; 
+        REG_DATA &= ~0x40; // SDA Touch Disable 
         TRISC |= 0x10;
-        REG_ADDR = 0x26;
-        REG_DATA &= ~0x80;
+        REG_ADDR = 0x26; 
+        REG_DATA &= ~0x80;// SCL Touch Disable 
         TRISC |= 0x20;
         REG_ADDR = 0x34;
-        REG_DATA &= ~(0x10);
+        REG_DATA &= ~0x10; // ChB Hw IIC
 #endif
         vI2CSlaveAddrSet(0xFF);
         IICSTAT = 0x00;
         IICCON |= 0x01;
-        IICCON |= 0x02;
+        IICCON &= ~0x02;
         IICCON |= 0x04;
         IICCON &= (~0x08);
         IICCON |= (0x10);
@@ -105,6 +104,34 @@ void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxRxQueueLength, unsigned portB
 }
 /*-----------------------------------------------------------*/
 
+
+// void send_debug(uint8_t dta)
+// {
+//     TRISA &= (~0x01);
+//     PA0 = 0;
+//     PE0 = 0;
+//     for(volatile uint8_t t = 0 ; t < 10; t++);
+//     for(uint8_t i = 0 ; i < 8; i++)
+//     {
+//         if(dta & 0x80)
+//         {
+//             PA0 = 1;
+//         }
+//         else
+//         {
+//             PA0 = 0;
+//         }
+//         dta <<= 1;
+//         PE0 = 1;
+//         for(volatile uint8_t t = 0 ; t < 10; t++);
+//         PE0 = 0;
+//         for(volatile uint8_t t = 0 ; t < 10; t++);
+//     }
+//     PA0 = 0;
+// }
+
+/*-----------------------------------------------------------*/
+
 void vI2CISR(void) interrupt(10)
 {
     uint8_t temp;
@@ -113,20 +140,14 @@ void vI2CISR(void) interrupt(10)
 
     portENTER_CRITICAL();
     PE0 = 1;// TEST
-    for(volatile int i = 0; i < 2; i++);
     {
         ucOriginalSFRPage = SFRPAGE;
-        IRCON1 &= ~0x08;
+        IRCON1 &= ~0x08; // INT CLR
         if(IICSTAT & 0x02)
         {
             IICSTAT &= ~0x02;
         }
-        if(IICSTAT & 0x01)
-        {
-            IICSTAT &= ~0x01;
-            temp = IICBUF;
-        }
-        if((IICSTAT & 0x10) == 0)
+        if((IICSTAT & 0x10) == 0)// ADR or DTA
         {
             I2CSlaveReceivedBufferIndex = 0;
             I2CSlaveTransmidBufferIndex = 0;
@@ -137,15 +158,15 @@ void vI2CISR(void) interrupt(10)
                 {
                     IICBUF = temp;
                 }
-                IICCON |= 0x04;
                 ++I2CSlaveTransmidBufferIndex;
+                IICCON |= 0x04;
             }
             else
             {
                 temp = IICBUF;
             }
         }
-        else
+        else // DTA
         {
             if(IICSTAT & 0x20)// RW
             {
@@ -161,18 +182,19 @@ void vI2CISR(void) interrupt(10)
                     xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
                 }
             }
-            else
+            else // WR
             {
                 if(IICSTAT & 0x08) // BF
                 {
                     temp = IICBUF;
+                    //send_debug(temp);
                     xQueueSendFromISR(xSlaveReceivedQueue, &temp, &xHigherPriorityTaskWoken);
                     if(++I2CSlaveReceivedBufferIndex >= I2CReceivedBufferSize)
                     {
                         I2CSlaveReceivedBufferIndex = 0;
                         xSemaphoreGiveFromISR(xSlaveReceivedSemaphore, &xHigherPriorityTaskWoken);
                     }
-                }
+                }                
                 // else
                 // {
                 //     if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
@@ -182,6 +204,31 @@ void vI2CISR(void) interrupt(10)
                 //     }
                 // }
             }
+        }
+        if(IICSTAT & 0x01) // conflict WR
+        {
+            IICSTAT &= ~0x01;
+#if I2C_PORT  == 1
+            REG_ADDR = 0x34;
+            REG_DATA &= ~0x10;
+            SET_PE5_IO_OUT;
+            PE5 = 0;
+            for(volatile int i = 0; i < 11; i++);// ~50uS 12MHz
+            PE5 = 1;
+            TRISE |= 0x20;
+            REG_ADDR = 0x34;
+            REG_DATA |= 0x10;
+#else            
+            REG_ADDR = 0x34;
+            REG_DATA |= 0x10;
+            SET_PC5_IO_OUT;
+            PC5 = 0;
+            for(volatile int i = 0; i < 11; i++); // ~50uS 12Mhz
+            PC5 = 1;
+            TRISC |= 0x20;
+            REG_ADDR = 0x34;
+            REG_DATA &= ~0x10;
+#endif            
         }
         IICCON |= 0x04;
         if(xHigherPriorityTaskWoken)
