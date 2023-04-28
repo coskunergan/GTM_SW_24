@@ -45,6 +45,7 @@ file(GLOB PROJECT_SOURCES
 	"Project/Byd/main.c"	    
     "Project/Byd/port.c"
     "Project/Byd/crc16.c"
+    "Project/Byd/i2c_int_master.c"
     "Project/*.c"
     "FreeRTOS-Kernel/portable/MemMang/heap_1.c"	
 	"FreeRTOS-Kernel/tasks.c"

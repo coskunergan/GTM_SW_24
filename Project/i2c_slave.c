@@ -65,12 +65,12 @@ void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxRxQueueLength, unsigned portB
         REG_ADDR = 0x1B;
         REG_DATA |= 0x20; // sCL PullUp Enb
         REG_ADDR = 0x27;
-        REG_DATA &= ~0x01;// SDA Touch Disable 
+        REG_DATA &= ~0x01;// SDA Touch Disable
         TRISE |= 0x10;
         REG_ADDR = 0x27;
-        REG_DATA &= ~0x02; // SCL Touch Disable 
+        REG_DATA &= ~0x02; // SCL Touch Disable
         TRISE |= 0x20;
-        REG_ADDR = 0x34;        
+        REG_ADDR = 0x34;
         REG_DATA |= 0x10; // ChA Hw IIC
 #else
         //PC4
@@ -79,11 +79,11 @@ void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxRxQueueLength, unsigned portB
         REG_DATA |= 0x10; // SDA PullUp Enb
         REG_ADDR = 0x19;
         REG_DATA |= 0x20; // SCL PullUp Enb
-        REG_ADDR = 0x26; 
-        REG_DATA &= ~0x40; // SDA Touch Disable 
+        REG_ADDR = 0x26;
+        REG_DATA &= ~0x40; // SDA Touch Disable
         TRISC |= 0x10;
-        REG_ADDR = 0x26; 
-        REG_DATA &= ~0x80;// SCL Touch Disable 
+        REG_ADDR = 0x26;
+        REG_DATA &= ~0x80;// SCL Touch Disable
         TRISC |= 0x20;
         REG_ADDR = 0x34;
         REG_DATA &= ~0x10; // ChB Hw IIC
@@ -194,7 +194,7 @@ void vI2CISR(void) interrupt(10)
                         I2CSlaveReceivedBufferIndex = 0;
                         xSemaphoreGiveFromISR(xSlaveReceivedSemaphore, &xHigherPriorityTaskWoken);
                     }
-                }                
+                }
                 // else
                 // {
                 //     if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
@@ -218,17 +218,23 @@ void vI2CISR(void) interrupt(10)
             TRISE |= 0x20;
             REG_ADDR = 0x34;
             REG_DATA |= 0x10;
-#else            
+#else
             REG_ADDR = 0x34;
             REG_DATA |= 0x10;
             SET_PC5_IO_OUT;
             PC5 = 0;
-            for(volatile int i = 0; i < 11; i++); // ~50uS 12Mhz
+            for(volatile int i = 0; i < 32; i++) // ~250uS 12Mhz
+            {
+                if(!PC4)
+                {
+                    break;
+                }
+            }
             PC5 = 1;
             TRISC |= 0x20;
             REG_ADDR = 0x34;
             REG_DATA &= ~0x10;
-#endif            
+#endif
         }
         IICCON |= 0x04;
         if(xHigherPriorityTaskWoken)

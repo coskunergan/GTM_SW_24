@@ -1,13 +1,13 @@
 /*
- *  Master I2C Library
+ *  Master I2C INT Library
  *
- *  Created on: Agu 22, 2022
+ *  Created on: Apr 28, 2023
  *
  *  Author: Coskun ERGAN
  */
 
-#ifndef I2C_MASTER_H
-#define I2C_MASTER_H
+#ifndef I2C_INT_MASTER_H
+#define I2C_INT_MASTER_H
 
 #include "FreeRTOS.h"
 
@@ -31,4 +31,4 @@ void vI2CMasterWriteData(uint8_t deviceAddr, uint8_t *dataSource, uint8_t length
 void vI2CMasterReadData(uint8_t deviceAddr, uint8_t *target, uint8_t lengthOfData);
 void vI2CMasterClose( void );
 
-#endif /* ifndef I2C_MASTER_H */
+#endif /* ifndef I2C_INT_MASTER_H */

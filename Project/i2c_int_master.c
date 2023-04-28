@@ -1,7 +1,7 @@
 /*
- *  Master I2C Library
+ *  Master I2C INT Library
  *
- *  Created on: Agu 22, 2022
+ *  Created on: Apr 28, 2023
  *
  *  Author: Coskun ERGAN
  */
@@ -12,7 +12,16 @@
 #include "FreeRTOS.h"
 #include "queue.h"
 #include "task.h"
-#include "i2c_master.h"
+#include "i2c_int_master.h"
+
+#define I2C_BIT_DELAY_US 100
+
+uint8_t sender_byte;
+uint8_t sender_bit_index;
+bool sender_flag = false;
+bool busy_flag = false;
+bool clock_flag = false;
+
 
 /*-----------------------------------------------------------*/
 
@@ -29,10 +38,57 @@ void xI2CMasterInitMinimal(void)
         OUT_SCL();
         SET_SDA();
         SET_SCL();
+        // Timer3 Init
+        IPL2 |= 0x10;
+        IRCON2 &= ~0x10;
+        TIMER3_CFG &= ~0x04;// div 0
+        TIMER3_CFG |= 0x02; // mode 1
+        TIMER3_SET_H = (uint16_t)((uint16_t)((I2C_BIT_DELAY_US * 1.0) * ((2.0)))) >> 8;
+        TIMER3_SET_L = ((uint16_t)((I2C_BIT_DELAY_US * 1.0) * ((2.0))));
+        IEN2 |= 0x10;
+        TIMER3_CFG |= 0x01; // enb
     }
     portEXIT_CRITICAL();
 
     SFRPAGE = ucOriginalSFRPage;
+}
+
+/*-----------------------------------------------------------*/
+
+void Timer3_ISR(void) interrupt(19)
+{
+    static uint8_t xdata addr_bak = 0;
+    addr_bak = REG_ADDR;
+    IRCON2 &= ~0x10; // INT CLR
+    if(sender_flag)
+    {
+        if(!clock_flag)
+        {
+            clock_flag = true;
+            CLR_SCL();
+            if(sender_byte & 0x80)
+            {
+                SET_SDA();
+            }
+            else
+            {
+                CLR_SDA();
+            }
+            sender_byte <<= 1;
+            if(++sender_bit_index > 8)
+            {
+                sender_bit_index = 0;
+                clock_flag = false;
+                sender_flag = false;
+            }
+        }
+        else
+        {
+            clock_flag = false;
+            SET_SCL();
+        }
+    }
+    REG_ADDR = addr_bak;
 }
 
 /*-----------------------------------------------------------*/
@@ -80,7 +136,7 @@ static uint8_t ReceiveByte()
     uint8_t i;
     uint8_t buffer = 0;
 
-    IN_SDA();    
+    IN_SDA();
     Delay(1);
     i = 120;
     while((--i) && SDA())
@@ -118,23 +174,27 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
 {
     uint8_t i;
 
-    for(i = 0; i < 8; i++)
-    {
-        CLR_SCL();
-        Delay(1);
-        if(dataToSend & 0x80)
-        {
-            SET_SDA();
-        }
-        else
-        {
-            CLR_SDA();
-        }
-        Delay(1);
-        SET_SCL();
-        Delay(1);
-        dataToSend <<= 1;
-    }
+    while(sender_flag);
+    sender_byte = dataToSend;
+    sender_flag = true;
+    while(!sender_flag);
+    // for(i = 0; i < 8; i++)
+    // {
+    //     CLR_SCL();
+    //     Delay(1);
+    //     if(dataToSend & 0x80)
+    //     {
+    //         SET_SDA();
+    //     }
+    //     else
+    //     {
+    //         CLR_SDA();
+    //     }
+    //     Delay(1);
+    //     SET_SCL();
+    //     Delay(1);
+    //     dataToSend <<= 1;
+    // }
 
     CLR_SCL();
     Delay(1);
@@ -146,13 +206,13 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
     i = 120;
     while((--i) && SDA())
     {
-        Delay(1);        
+        Delay(1);
     }
-    
+
     CLR_SCL();
     Delay(1);
     CLR_SDA();
-    OUT_SDA();        
+    OUT_SDA();
     Delay(1);
     return (i == 0);
 }

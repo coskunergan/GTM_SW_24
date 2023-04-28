@@ -40,6 +40,8 @@ void CTK_ISR() interrupt(12);
 
 void vI2CISR(void) interrupt(10);
 
+void Timer3_ISR(void) interrupt(19);
+
 
 /*-----------------------------------------------------------
  * Port specific definitions.

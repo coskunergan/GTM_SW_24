@@ -70,7 +70,7 @@
 #include "display.h"
 #include "ctk_lib.h"
 #include "key_handler.h"
-#include "i2c_master.h"
+#include "i2c_int_master.h"
 #include "i2c_slave.h"
 #include "crc16.h"
 
@@ -891,7 +891,7 @@ void Sent_Next_Link(uint8_t adr)
     buffer[5] = crc & 0xFF;
     buffer[6] = crc >> 8;
     vI2CMasterWriteData(adr << 1, buffer, 7);
-    vTaskDelay(portTICK_TO_MS(20));
+    vTaskDelay(portTICK_TO_MS(50));
 }
 /*-----------------------------------------------------------*/
 void Sent_Leds_Frame(uint8_t adr)
@@ -905,14 +905,14 @@ void Sent_Leds_Frame(uint8_t adr)
     buffer[5] = crc & 0xFF;
     buffer[6] = crc >> 8;
     vI2CMasterWriteData(adr << 1, buffer, 7);
-    vTaskDelay(portTICK_TO_MS(10));
+    vTaskDelay(portTICK_TO_MS(50));
 }
 /*-----------------------------------------------------------*/
 bool Sent_Read_Adr(uint8_t adr)
 {
     buffer[2] = buffer[3] = 0;
     vI2CMasterReadData(adr << 1, buffer, 4);
-    vTaskDelay(portTICK_TO_MS(20));
+    vTaskDelay(portTICK_TO_MS(50));
     uint16_t crc = CaclCRC16(buffer, 2);
     if((buffer[2] == (crc & 0xFF)) && (buffer[3] == (crc >> 8)))
     {
@@ -948,7 +948,6 @@ static void vI2CMaster(void *pvParameters)
     PE2 = 0; // CLK = 0 // Clear L&R state for slave
     vTaskDelay(portTICK_TO_MS(300));
     PE2 = 1;
-
     vTaskDelay(portTICK_TO_MS(30));
 
     while(error == NO_FRAME_ERR)
