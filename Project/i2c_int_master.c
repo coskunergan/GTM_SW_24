@@ -16,11 +16,11 @@
 
 #define I2C_BIT_DELAY_US 100
 
-uint8_t sender_byte;
-uint8_t sender_bit_index;
-bool sender_flag = false;
-bool busy_flag = false;
-bool clock_flag = false;
+volatile uint8_t sender_byte;
+volatile uint8_t sender_bit_index;
+volatile bool sender_flag = false;
+volatile bool busy_flag = false;
+volatile bool clock_flag = false;
 
 
 /*-----------------------------------------------------------*/
@@ -75,17 +75,16 @@ void Timer3_ISR(void) interrupt(19)
                 CLR_SDA();
             }
             sender_byte <<= 1;
-            if(++sender_bit_index > 8)
-            {
-                sender_bit_index = 0;
-                clock_flag = false;
-                sender_flag = false;
-            }
         }
         else
         {
             clock_flag = false;
             SET_SCL();
+            if(++sender_bit_index > 7)
+            {
+                sender_bit_index = 0;
+                sender_flag = false;
+            }
         }
     }
     REG_ADDR = addr_bak;
@@ -177,7 +176,7 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
     while(sender_flag);
     sender_byte = dataToSend;
     sender_flag = true;
-    while(!sender_flag);
+    while(sender_flag);
     // for(i = 0; i < 8; i++)
     // {
     //     CLR_SCL();
@@ -195,7 +194,7 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
     //     Delay(1);
     //     dataToSend <<= 1;
     // }
-
+    Delay(1);
     CLR_SCL();
     Delay(1);
     IN_SDA();
