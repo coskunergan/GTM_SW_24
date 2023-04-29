@@ -15,9 +15,12 @@
 #include "i2c_int_master.h"
 
 #define I2C_BIT_DELAY_US 100
+#define ACK_DELAY_BIT  30
 
 volatile uint8_t sender_byte;
 volatile uint8_t sender_bit_index;
+volatile uint8_t ack_delay;
+volatile bool ack_fail = false;
 volatile bool sender_flag = false;
 volatile bool busy_flag = false;
 volatile bool clock_flag = false;
@@ -65,25 +68,55 @@ void Timer3_ISR(void) interrupt(19)
         if(!clock_flag)
         {
             clock_flag = true;
-            CLR_SCL();
-            if(sender_byte & 0x80)
+            switch(sender_bit_index)
             {
-                SET_SDA();
-            }
-            else
-            {
-                CLR_SDA();
-            }
-            sender_byte <<= 1;
+                case 8:
+                    CLR_SCL();
+                    ack_delay = 0;
+                    ++sender_bit_index;
+                    IN_SDA();
+                    break;
+                case 9:
+                    CLR_SDA();
+                    OUT_SDA();
+                    CLR_SCL();
+                    clock_flag = false;
+                    sender_bit_index = 0;
+                    sender_flag = false;                   
+                    break;
+                default:
+                    CLR_SCL();
+                    if(sender_byte & 0x80)
+                    {
+                        SET_SDA();
+                    }
+                    else
+                    {
+                        CLR_SDA();
+                    }
+                    sender_byte <<= 1;                    
+                    ++sender_bit_index;
+                    break;
+            }            
         }
         else
         {
             clock_flag = false;
             SET_SCL();
-            if(++sender_bit_index > 7)
-            {
-                sender_bit_index = 0;
-                sender_flag = false;
+            if(sender_bit_index == 9)
+            {                
+                if(!SDA())
+                {
+                    ack_fail = false;                
+                }
+                else if(++ack_delay > ACK_DELAY_BIT)
+                {
+                    ack_fail = true;
+                }
+                else // wait
+                {
+                    clock_flag = true;
+                }
             }
         }
     }
@@ -194,26 +227,26 @@ static bool SendByteAndGetNACK(uint8_t dataToSend)
     //     Delay(1);
     //     dataToSend <<= 1;
     // }
-    Delay(1);
-    CLR_SCL();
-    Delay(1);
-    IN_SDA();
-    Delay(1);
-    SET_SCL();
-    Delay(1);
+    // Delay(1);
+    // CLR_SCL();
+    // Delay(1);
+    // IN_SDA();
+    // Delay(1);
+    // SET_SCL();
+    // Delay(1);
 
-    i = 120;
-    while((--i) && SDA())
-    {
-        Delay(1);
-    }
+    // i = 120;
+    // while((--i) && SDA())
+    // {
+    //     Delay(1);
+    // }
 
-    CLR_SCL();
-    Delay(1);
-    CLR_SDA();
-    OUT_SDA();
-    Delay(1);
-    return (i == 0);
+    // CLR_SCL();
+    // Delay(1);
+    // CLR_SDA();
+    // OUT_SDA();
+    // Delay(1);
+    return (ack_fail);
 }
 
 /*-----------------------------------------------------------*/
