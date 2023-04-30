@@ -443,14 +443,14 @@ static void vDisplayTask(void *pvParameters)
     {
         if(xSemaphoreTake(xDisplaySemaphore, portTICK_TO_MS(1000)) == pdPASS)
         {
-            portENTER_CRITICAL();
-            Display_SendData();
+            portENTER_CRITICAL();            
+            Display_SendData();  // 5.03mSn          
             portEXIT_CRITICAL();
 
             vTaskDelay(portTICK_TO_MS(30));
 
-            portENTER_CRITICAL();
-            Display_SendCmd();
+            portENTER_CRITICAL();        
+            Display_SendCmd(); // 1.43mSn           
             portEXIT_CRITICAL();
 
             vTaskDelay(portTICK_TO_MS(10));
@@ -891,7 +891,7 @@ void Sent_Next_Link(uint8_t adr)
     buffer[5] = crc & 0xFF;
     buffer[6] = crc >> 8;
     vI2CMasterWriteData(adr << 1, buffer, 7);
-    vTaskDelay(portTICK_TO_MS(50));
+    vTaskDelay(portTICK_TO_MS(20));
 }
 /*-----------------------------------------------------------*/
 void Sent_Leds_Frame(uint8_t adr)
@@ -905,14 +905,14 @@ void Sent_Leds_Frame(uint8_t adr)
     buffer[5] = crc & 0xFF;
     buffer[6] = crc >> 8;
     vI2CMasterWriteData(adr << 1, buffer, 7);
-    vTaskDelay(portTICK_TO_MS(50));
+    vTaskDelay(portTICK_TO_MS(20));
 }
 /*-----------------------------------------------------------*/
 bool Sent_Read_Adr(uint8_t adr)
 {
     buffer[2] = buffer[3] = 0;
     vI2CMasterReadData(adr << 1, buffer, 4);
-    vTaskDelay(portTICK_TO_MS(50));
+    vTaskDelay(portTICK_TO_MS(20));
     uint16_t crc = CaclCRC16(buffer, 2);
     if((buffer[2] == (crc & 0xFF)) && (buffer[3] == (crc >> 8)))
     {
@@ -943,7 +943,7 @@ static void vI2CMaster(void *pvParameters)
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    xI2CMasterInitMinimal();
+    xI2CMasterInitMinimal();    
 
     PE2 = 0; // CLK = 0 // Clear L&R state for slave
     vTaskDelay(portTICK_TO_MS(300));

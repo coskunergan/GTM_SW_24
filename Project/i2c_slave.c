@@ -105,30 +105,30 @@ void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxRxQueueLength, unsigned portB
 /*-----------------------------------------------------------*/
 
 
-// void send_debug(uint8_t dta)
-// {
-//     TRISA &= (~0x01);
-//     PA0 = 0;
-//     PE0 = 0;
-//     for(volatile uint8_t t = 0 ; t < 10; t++);
-//     for(uint8_t i = 0 ; i < 8; i++)
-//     {
-//         if(dta & 0x80)
-//         {
-//             PA0 = 1;
-//         }
-//         else
-//         {
-//             PA0 = 0;
-//         }
-//         dta <<= 1;
-//         PE0 = 1;
-//         for(volatile uint8_t t = 0 ; t < 10; t++);
-//         PE0 = 0;
-//         for(volatile uint8_t t = 0 ; t < 10; t++);
-//     }
-//     PA0 = 0;
-// }
+void send_debug(uint8_t dta)
+{
+    TRISA &= (~0x01);
+    PA0 = 0;
+    PE0 = 0;
+    for(volatile uint8_t t = 0 ; t < 10; t++);
+    for(uint8_t i = 0 ; i < 8; i++)
+    {
+        if(dta & 0x80)
+        {
+            PA0 = 1;
+        }
+        else
+        {
+            PA0 = 0;
+        }
+        dta <<= 1;
+        PE0 = 1;
+        for(volatile uint8_t t = 0 ; t < 10; t++);
+        PE0 = 0;
+        for(volatile uint8_t t = 0 ; t < 10; t++);
+    }
+    PA0 = 0;
+}
 
 /*-----------------------------------------------------------*/
 
@@ -176,18 +176,18 @@ void vI2CISR(void) interrupt(10)
                 }
                 IICCON |= 0x04;
                 ++I2CSlaveTransmidBufferIndex;
-                if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
-                {
-                    I2CSlaveTransmidBufferIndex = 0;
-                    xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
-                }
+                // if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
+                // {
+                //     I2CSlaveTransmidBufferIndex = 0;
+                //     xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
+                // }
             }
             else // WR
             {
                 if(IICSTAT & 0x08) // BF
                 {
                     temp = IICBUF;
-                    //send_debug(temp);
+                    send_debug(temp);
                     xQueueSendFromISR(xSlaveReceivedQueue, &temp, &xHigherPriorityTaskWoken);
                     if(++I2CSlaveReceivedBufferIndex >= I2CReceivedBufferSize)
                     {
@@ -195,14 +195,14 @@ void vI2CISR(void) interrupt(10)
                         xSemaphoreGiveFromISR(xSlaveReceivedSemaphore, &xHigherPriorityTaskWoken);
                     }
                 }
-                // else
-                // {
-                //     if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
-                //     {
-                //         I2CSlaveTransmidBufferIndex = 0;
-                //         xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
-                //     }
-                // }
+                else
+                {
+                    if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
+                    {
+                        I2CSlaveTransmidBufferIndex = 0;
+                        xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
+                    }
+                }
             }
         }
         if(IICSTAT & 0x01) // conflict WR
