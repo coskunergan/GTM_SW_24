@@ -16,6 +16,7 @@
 
 #define I2C_BIT_DELAY_US 100
 #define ACK_DELAY_BIT  50 // ~6mSn
+#define CLK_STRETCHING_DELAY_BIT  15 // ~1.87mSn
 
 typedef enum
 {
@@ -41,7 +42,6 @@ volatile uint8_t i2c_byte;
 volatile uint8_t bit_index;
 volatile uint8_t ack_delay;
 volatile bool clock_flag = false;
-
 
 /*-----------------------------------------------------------*/
 
@@ -121,6 +121,7 @@ void Timer3_ISR(void) interrupt(19)
                 {
                     bit_index = 0;
                     ack_delay = 0;
+                    IN_SDA();
                     i2c_state = I2C_GACK;
                 }
                 else
@@ -154,47 +155,47 @@ void Timer3_ISR(void) interrupt(19)
                     clock_flag = false;
                     if(++receiver_index < receiver_count)
                     {
+                        CLR_SDA();
+                        OUT_SDA();
                         i2c_state = I2C_ACK;
                     }
                     else
                     {
+                        SET_SDA();
+                        OUT_SDA();
                         i2c_state = I2C_NACK;
                     }
                 }
+                if(bit_index == 1)
+                {
+                    if(++ack_delay < CLK_STRETCHING_DELAY_BIT)
+                    {
+                        clock_flag = false;
+                        bit_index = 0;
+                    }
+                }
+
             }
             else
             {
-                if(bit_index == 1 && SDA())
+                clock_flag = false;
+                i2c_byte <<= 1;
+                SET_SCL();
+                if(SDA())
                 {
                     i2c_byte |= 1;
-                    if(++ack_delay > ACK_DELAY_BIT)
-                    {
-                        clock_flag = false;                        
-                        SET_SCL();
-                    }
-                }
-                else
-                {
-                    clock_flag = false;
-                    i2c_byte <<= 1;
-                    SET_SCL();
-                    if(SDA())
-                    {
-                        i2c_byte |= 1;
-                    }
                 }
             }
             break;
         case I2C_GACK:
             if(bit_index == 0)
             {
-                IN_SDA();
                 SET_SCL();
                 bit_index = 1;
                 ack_delay = 0;
             }
-            if(bit_index == 1)
-            {                
+            else if(bit_index == 1)
+            {
                 if(!SDA())
                 {
                     bit_index = 2;
@@ -208,22 +209,12 @@ void Timer3_ISR(void) interrupt(19)
             }
             else if(bit_index == 2)
             {
-                CLR_SCL();
-                OUT_SDA();
-                CLR_SDA();
-                bit_index = 3;
-            }
-            else if(bit_index == 3)
-            {
-                bit_index = 4;
-            }
-            else if(bit_index == 4)
-            {
                 bit_index = 0;
                 clock_flag = false;
                 if(sender_index < sender_count)
                 {
                     sender_byte = sender_buffer[sender_index++];
+                    OUT_SDA();
                     i2c_state = I2C_SENDER;
                 }
                 else if(receiver_count)
@@ -233,6 +224,7 @@ void Timer3_ISR(void) interrupt(19)
                 }
                 else
                 {
+                    OUT_SDA();
                     i2c_state = I2C_STOP;
                 }
                 CLR_SCL();
@@ -241,53 +233,22 @@ void Timer3_ISR(void) interrupt(19)
         case I2C_ACK:
             if(bit_index == 0)
             {
+                SET_SCL();
                 bit_index = 1;
-                OUT_SDA();
-                CLR_SDA();
             }
             else if(bit_index == 1)
             {
-                SET_SCL();
-                bit_index = 2;
-            }
-            else if(bit_index == 2)
-            {
                 CLR_SCL();
-                ack_delay = 0;
-                bit_index = 3;
-            }
-            else if(bit_index == 3)
-            {
                 IN_SDA();
                 clock_flag = false;
+                ack_delay = 0;
                 bit_index = 0;
                 i2c_state = I2C_RECEIVER;
             }
             break;
         case I2C_NACK:
-            if(bit_index == 0)
-            {
-                bit_index = 1;
-                OUT_SDA();
-                SET_SDA();
-            }
-            else if(bit_index == 1)
-            {
-                SET_SCL();
-                bit_index = 2;
-            }
-            else if(bit_index == 2)
-            {
-                CLR_SCL();
-                bit_index = 3;
-            }
-            else if(bit_index == 3)
-            {
-                SET_SCL();
-                bit_index = 0;
-                clock_flag = false;
-                i2c_state = I2C_STOP;
-            }
+            SET_SCL();
+            i2c_state = I2C_STOP;
             break;
         case I2C_STOP:
             clock_flag = false;
@@ -322,149 +283,6 @@ void Timer3_ISR(void) interrupt(19)
 
 /*-----------------------------------------------------------*/
 
-static void Delay(uint8_t time)// unit: 10us
-{
-    uint8_t a, b;
-    for(b = time; b > 0; b--)
-    {
-        for(a = 31; a > 0; a--);
-    }
-}
-
-/*-----------------------------------------------------------*/
-
-static void Start()
-{
-    OUT_SDA();
-    SET_SDA();
-    SET_SCL();
-    Delay(1);
-    CLR_SDA();
-    Delay(1);
-    CLR_SCL();
-    Delay(1);
-}
-
-/*-----------------------------------------------------------*/
-
-static void Stop()
-{
-    CLR_SCL();
-    OUT_SDA();
-    CLR_SDA();
-    Delay(1);
-    SET_SCL();
-    Delay(1);
-    SET_SDA();
-}
-
-/*-----------------------------------------------------------*/
-
-static uint8_t ReceiveByte()
-{
-    uint8_t i;
-    uint8_t buffer = 0;
-
-    IN_SDA();
-    Delay(1);
-    i = 120;
-    while((--i) && SDA())
-    {
-        Delay(1);
-    }
-
-    for(i = 0; i < 8; i++)
-    {
-        CLR_SCL();
-        Delay(2);
-        SET_SCL();
-        Delay(2);
-        if(SDA())
-        {
-            buffer |= 0x01;
-        }
-        if(i < 7)
-        {
-            buffer <<= 1;
-        }
-    }
-
-    CLR_SCL();
-    Delay(1);
-    OUT_SDA();
-    CLR_SDA();
-
-    return (buffer);
-}
-
-/*-----------------------------------------------------------*/
-
-static bool SendByteAndGetNACK(uint8_t dataToSend)
-{
-    uint8_t i;
-
-    for(i = 0; i < 8; i++)
-    {
-        CLR_SCL();
-        Delay(1);
-        if(dataToSend & 0x80)
-        {
-            SET_SDA();
-        }
-        else
-        {
-            CLR_SDA();
-        }
-        Delay(1);
-        SET_SCL();
-        Delay(1);
-        dataToSend <<= 1;
-    }
-    Delay(1);
-    CLR_SCL();
-    Delay(1);
-    IN_SDA();
-    Delay(1);
-    SET_SCL();
-    Delay(1);
-
-    i = 120;
-    while((--i) && SDA())
-    {
-        Delay(1);
-    }
-
-    CLR_SCL();
-    Delay(1);
-    CLR_SDA();
-    OUT_SDA();
-    Delay(1);
-    return (i == 0);
-}
-
-/*-----------------------------------------------------------*/
-
-static void Respond(uint8_t ACKSignal)
-{
-    OUT_SDA();
-    CLR_SDA();
-    CLR_SCL();
-    if(ACKSignal)
-    {
-        SET_SDA();
-    }
-    else
-    {
-        CLR_SDA();
-    }
-    Delay(1);
-    SET_SCL();
-    Delay(2);
-    CLR_SCL();
-}
-
-/*-----------------------------------------------------------*/
-
 void vI2CMasterWriteData(uint8_t deviceAddr, uint8_t *dataSource, uint8_t lengthOfData)
 {
     uint8_t i;
@@ -492,6 +310,11 @@ void vI2CMasterReadData(uint8_t deviceAddr, uint8_t *target, uint8_t lengthOfDat
 
     while(i2c_state != I2C_IDLE);
 
+    for(i = 0; i < lengthOfData; i++)
+    {
+        receiver_buffer[i] = 0;
+    }
+
     sender_buffer[0] = (deviceAddr | 0x1);
     sender_count = 1;
     receiver_count = lengthOfData;
@@ -503,38 +326,6 @@ void vI2CMasterReadData(uint8_t deviceAddr, uint8_t *target, uint8_t lengthOfDat
     {
         target[i] = receiver_buffer[i];
     }
-
-
-    // while(i2c_state != I2C_IDLE);
-    // sender_buffer[0] = (deviceAddr & 0xFE);
-    // for(i = 0; i < lengthOfData; i++)
-    // {
-    //     sender_buffer[i + 1] = receiver_buffer[i];
-    // }
-    // sender_count = lengthOfData + 1;
-    // receiver_count = 0;
-    // i2c_state = I2C_START;
-    // while(i2c_state != I2C_IDLE);
-
-    // Start();
-    // if(SendByteAndGetNACK(deviceAddr | 0x01))
-    // {
-    //     Stop();
-    //     return;
-    // }
-
-    // for(i = 0; i < lengthOfData; i++)
-    // {
-    //     target[i] = ReceiveByte();
-    //     if(i == (lengthOfData - 1))
-    //     {
-    //         break;
-    //     }
-    //     Respond(ACK);
-    // }
-
-    // Respond(NACK);
-    // Stop();
 }
 
 /*-----------------------------------------------------------*/

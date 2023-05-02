@@ -441,20 +441,16 @@ static void vDisplayTask(void *pvParameters)
 
     for(;;)
     {
-        if(xSemaphoreTake(xDisplaySemaphore, portTICK_TO_MS(1000)) == pdPASS)
-        {
-            portENTER_CRITICAL();            
-            Display_SendData();  // 5.03mSn          
-            portEXIT_CRITICAL();
+        xSemaphoreTake(xDisplaySemaphore, portTICK_TO_MS(1000));
 
-            vTaskDelay(portTICK_TO_MS(30));
+        Display_SendData();  // 5.03mSn
 
-            portENTER_CRITICAL();        
-            Display_SendCmd(); // 1.43mSn           
-            portEXIT_CRITICAL();
+        vTaskDelay(portTICK_TO_MS(30));
 
-            vTaskDelay(portTICK_TO_MS(10));
-        }
+        Display_SendCmd(); // 1.43mSn
+
+        vTaskDelay(portTICK_TO_MS(10));
+
     }
 }
 /*-----------------------------------------------------------*/
@@ -926,7 +922,6 @@ bool Sent_Read_Adr(uint8_t adr)
 #define R_ZONE_OFFSET 8
 #define FRAME_TRY_COUNT 8
 #define LOST_FRAME_TRY_COUNT 8
-
 #ifdef MASTER_BOARD_ACTIVE
 static void vI2CMaster(void *pvParameters)
 {
@@ -943,7 +938,7 @@ static void vI2CMaster(void *pvParameters)
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    xI2CMasterInitMinimal();    
+    xI2CMasterInitMinimal();
 
     PE2 = 0; // CLK = 0 // Clear L&R state for slave
     vTaskDelay(portTICK_TO_MS(300));

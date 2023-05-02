@@ -6,6 +6,7 @@
  *  Author: Coskun ERGAN
  */
 
+#include "FreeRTOS.h"
 #include "display.h"
 
 #define BIT_DELAY_TIME 21
@@ -181,6 +182,8 @@ void SendUartData(uint16_t *byte)
     send_byte[1] = byte[1] << 1;
     send_byte[2] = byte[2] << 1;
 
+    portDISABLE_INTERRUPTS();
+
     for(i = 0; i < 10; i++)
     {
         CHIP_A_PIN = send_byte[0] & 1;
@@ -193,6 +196,7 @@ void SendUartData(uint16_t *byte)
     }
     CHIP_A_PIN = CHIP_B_PIN = CHIP_C_PIN = 1;
     //Delay_Xus(BIT_DELAY_TIME);
+    portENABLE_INTERRUPTS();
 }
 /*************************************************************************/
 void Display_SendData(void)

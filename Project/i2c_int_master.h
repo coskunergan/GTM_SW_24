@@ -11,10 +11,10 @@
 
 #include "FreeRTOS.h"
 
-#define SET_SDA()   DATAE |= 0x02
-#define CLR_SDA()   DATAE &= ~0x02
-#define OUT_SDA()   /*SET_PE1_PU_ON;*/SET_PE1_IO_OUT
-#define IN_SDA()    /*SET_PE1_PU_ON;*/SET_PE1_IO_IN
+#define SET_SDA()   SET_PE1_IO_IN//DATAE |= 0x02
+#define CLR_SDA()   DATAE &= ~0x02;SET_PE1_IO_OUT
+#define OUT_SDA()   
+#define IN_SDA()    SET_PE1_IO_IN
 #define SDA()       (DATAE & 0x02)
 
 #define SET_SCL()   DATAE |= 0x04
