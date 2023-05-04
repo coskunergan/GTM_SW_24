@@ -18,13 +18,13 @@
 //#define I2C_PORT 1 // PE4/5
 #define I2C_PORT 0 // PC4/5
 
-QueueHandle_t xSlaveReceivedQueue;
-QueueHandle_t xSlaveTransmidQueue;
+volatile QueueHandle_t xSlaveReceivedQueue;
+volatile QueueHandle_t xSlaveTransmidQueue;
 
-static uint8_t I2CSlaveTransmidBufferIndex;
-static uint8_t I2CSlaveReceivedBufferIndex;
-static uint8_t I2CTransmitedBufferSize;
-static uint8_t I2CReceivedBufferSize;
+volatile uint8_t I2CSlaveTransmidBufferIndex;
+volatile uint8_t I2CSlaveReceivedBufferIndex;
+volatile uint8_t I2CTransmitedBufferSize;
+volatile uint8_t I2CReceivedBufferSize;
 
 extern SemaphoreHandle_t xSlaveReceivedSemaphore;
 extern SemaphoreHandle_t xSlaveTransmidSemaphore;

@@ -16,7 +16,7 @@
 
 #define I2C_BIT_DELAY_US 100
 #define ACK_DELAY_BIT  50 // ~6mSn
-#define CLK_STRETCHING_DELAY_BIT  15 // ~1.87mSn
+#define CLK_STRETCHING_DELAY_BIT  17 // ~2.05mSn
 
 typedef enum
 {
@@ -84,16 +84,21 @@ void Timer3_ISR(void) interrupt(19)
     switch(i2c_state)
     {
         case I2C_START:
-            if(!clock_flag)
+            if(bit_index == 0)
             {
-                clock_flag = true;
+                bit_index = 1;
                 SET_SDA();
                 SET_SCL();
             }
-            else
+            else if(bit_index == 1)
             {
-                clock_flag = false;
+                bit_index = 2;
                 CLR_SDA();
+            }
+            else if(bit_index == 2)
+            {
+                bit_index = 0;
+                CLR_SCL();
                 receiver_index = 0;
                 sender_index = 1;
                 if(sender_count)
@@ -148,7 +153,18 @@ void Timer3_ISR(void) interrupt(19)
             {
                 CLR_SCL();
                 clock_flag = true;
-                if(++bit_index > 8)
+                if(bit_index == 0)
+                {
+                    if(++ack_delay < CLK_STRETCHING_DELAY_BIT)
+                    {
+                        clock_flag = false;                        
+                    }
+                    else
+                    {
+                        ++bit_index;
+                    }
+                }                
+                else if(++bit_index > 8)
                 {
                     bit_index = 0;
                     receiver_buffer[receiver_index] = i2c_byte;
@@ -166,15 +182,6 @@ void Timer3_ISR(void) interrupt(19)
                         i2c_state = I2C_NACK;
                     }
                 }
-                if(bit_index == 1)
-                {
-                    if(++ack_delay < CLK_STRETCHING_DELAY_BIT)
-                    {
-                        clock_flag = false;
-                        bit_index = 0;
-                    }
-                }
-
             }
             else
             {

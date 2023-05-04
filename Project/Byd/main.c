@@ -129,7 +129,7 @@ typedef union
 
 typedef struct
 {
-    Frame_t frame;
+    uint8_t frame;
     Slider_t slider;
     uint8_t led1;
     uint8_t led2;
@@ -159,8 +159,8 @@ typedef enum
     LOST_CONNECT_ERR
 } FrameError_t;
 
-Tx_Frame_t tx_buffer;
-Rx_Frame_t rx_buffer;
+volatile Tx_Frame_t tx_buffer;
+volatile Rx_Frame_t rx_buffer;
 Slider_t slider_cmd;
 bool direction_state = false;
 
@@ -324,9 +324,8 @@ void main(void)
 
     xTaskCreate(vKeyRunner, "KeyRunner", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
 
-    xTaskCreate(vBuzzer, "Buzzer", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
-
 #ifdef MASTER_BOARD_ACTIVE
+    xTaskCreate(vBuzzer, "Buzzer", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY, (TaskHandle_t *) NULL);
     xTaskCreate(vI2CMaster, "I2CMaster", configMINIMAL_STACK_SIZE, NULL, tskIDLE_PRIORITY + 2, (TaskHandle_t *) NULL);
 #else
     vSemaphoreCreateBinary(xSlaveReceivedSemaphore);
@@ -1180,7 +1179,7 @@ static void vI2CSlaveRx(void *pvParameters)
         if(xSemaphoreTake(xSlaveReceivedSemaphore, portTICK_TO_MS(10)) == pdPASS)
         {
             uint8_t index = 0;
-            while(xQueueReceive(xSlaveReceivedQueue, (uint8_t *)rx_buffer + index, 0) == (portBASE_TYPE) pdTRUE)
+            while(xQueueReceive(xSlaveReceivedQueue, (uint8_t *)((uint8_t *)rx_buffer + index), 0) == (portBASE_TYPE) pdTRUE)
             {
                 if(++index > 6)
                 {

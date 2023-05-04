@@ -16,6 +16,7 @@
 typedef enum
 {
     KEY_UNDEFINE = 0,
+    KEY_RELEASE,
     KEY_SLIDER_0,
     KEY_SLIDER_1,
     KEY_SLIDER_2,
@@ -39,7 +40,6 @@ typedef enum
     KEY_PAUSE,
     KEY_LOCK,
     KEY_FAIL,
-    KEY_RELEASE,
     KEY_POWER_LONG,
     KEY_LOCK_LONG, 
     KEY_TIMER_INC_LONG,
