@@ -291,11 +291,13 @@ void Timer3_ISR(void) interrupt(19)
         default:
             break;
     }
+    //-------------------
     if(++i2c_tick_ms > (1000 / I2C_BIT_DELAY_US))
     {
         i2c_tick_ms = 0;
         Link_Tick_Ms();
     }
+    //-------------------
     IRCON2 &= ~0x10; // INT CLR
     TIMER3_CFG |= 0x01; // re-enb
     portEXIT_CRITICAL();

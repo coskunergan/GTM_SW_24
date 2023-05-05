@@ -1060,7 +1060,6 @@ static void vI2CSlaveRx(void *pvParameters)
     uint8_t mem_led2 = 0xAA;
     uint8_t mem_led3 = 0xAA;
     uint8_t mem_mode = 0xAA;
-    uint16_t crc;
     uint8_t i, rst_count = 0;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
@@ -1132,9 +1131,7 @@ static void vI2CSlaveRx(void *pvParameters)
                     break;
                 }
             }
-            crc = rx_frame.crc_l;
-            crc |= (uint16_t)rx_frame.crc_h << 8;
-            if(crc == CaclCRC16((uint8_t *)rx_frame, 5))
+            if(rx_frame.crc == CaclCRC16((uint8_t *)rx_frame, 5))
             {
                 switch(rx_frame.frame)
                 {
@@ -1250,7 +1247,6 @@ static void vI2CSlaveRx(void *pvParameters)
 /*-----------------------------------------------------------*/
 static void vI2CSlaveTx(void *pvParameters)
 {
-    uint16_t crc;
     uint8_t rst_cnt = 0;
 
     tx_frame.slider.value = 0;
@@ -1269,11 +1265,9 @@ static void vI2CSlaveTx(void *pvParameters)
             xQueueReset(xSlaveTransmidQueue);
             xQueueSend(xSlaveTransmidQueue, &tx_frame.slider.value, 0);
             xQueueSend(xSlaveTransmidQueue, &tx_frame.touch, 0);
-            crc = CaclCRC16((uint8_t *)tx_frame, 2);
-            tx_frame.crc_l = crc & 0xFF;
-            tx_frame.crc_h = crc >> 8;
-            xQueueSend(xSlaveTransmidQueue, &tx_frame.crc_l, 0);
-            xQueueSend(xSlaveTransmidQueue, &tx_frame.crc_h, 0);
+            tx_frame.crc = CaclCRC16((uint8_t *)tx_frame, 2);
+            xQueueSend(xSlaveTransmidQueue, &tx_frame.crc, 0);
+            xQueueSend(xSlaveTransmidQueue, (uint8_t*)&tx_frame.crc + 1, 0);
         }
         else if(vI2CSlaveAddrGet() != 0x7F)
         {

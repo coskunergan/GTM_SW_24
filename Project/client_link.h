@@ -17,8 +17,8 @@
 #define FRAME_TRY_COUNT      8
 #define LOST_FRAME_TRY_COUNT 8
 
-#define POWER_ON_DELAY_MS  100
-#define FRAME_WAIT_DELAY_MS  1 
+#define POWER_ON_DELAY_MS  250
+#define FRAME_WAIT_DELAY_MS  5 
 
 #define TOTAL_ZONE_NUMBER     (NUMBER_OF_R_ZONE + NUMBER_OF_L_ZONE)
 #define PROCCES_MS(t)     (t)
@@ -69,16 +69,14 @@ typedef struct
     uint8_t led1;
     uint8_t led2;
     uint8_t led3;
-    uint8_t crc_l;
-    uint8_t crc_h;
+    uint16_t crc;
 } Rx_Frame_t;
 
 typedef struct
 {
     Slider_t slider;
     uint8_t touch;
-    uint8_t crc_l;
-    uint8_t crc_h;
+    uint16_t crc;
 } Tx_Frame_t;
 
 void Link_Init(void);
