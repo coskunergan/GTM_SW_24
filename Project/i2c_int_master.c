@@ -14,10 +14,6 @@
 #include "task.h"
 #include "i2c_int_master.h"
 
-#define I2C_BIT_DELAY_US 100
-#define ACK_DELAY_BIT  50 // ~6mSn
-#define CLK_STRETCHING_DELAY_BIT  17 // ~2.05mSn
-
 typedef enum
 {
     I2C_IDLE = 0,
@@ -30,17 +26,29 @@ typedef enum
     I2C_STOP
 } I2CState_t;
 
+typedef enum
+{
+    I2C_SETUP_CLIENT_RESET = 0,
+    I2C_SETUP_CLIENT_WAIT,
+    I2C_SETUP_SEND_ADDR,
+    I2C_SETUP_READ_DATA,
+    I2C_SETUP_READY,
+    I2C_SETUP_FAIL
+} I2CSetup_t;
+
 volatile I2CState_t i2c_state = I2C_IDLE;
+volatile uint8_t i2c_addres;
 volatile uint8_t sender_index;
 volatile uint8_t sender_count;
 volatile uint8_t receiver_count;
 volatile uint8_t receiver_index;
-volatile uint8_t sender_buffer[8];
-volatile uint8_t receiver_buffer[8];
+volatile uint8_t *sender_ptr;
+volatile uint8_t *receiver_ptr;
 volatile uint8_t sender_byte;
 volatile uint8_t i2c_byte;
 volatile uint8_t bit_index;
-volatile uint8_t ack_delay;
+volatile uint8_t delay_cnt;
+volatile uint8_t i2c_tick_ms;
 volatile bool clock_flag = false;
 
 /*-----------------------------------------------------------*/
@@ -103,12 +111,11 @@ void Timer3_ISR(void) interrupt(19)
                 sender_index = 1;
                 if(sender_count)
                 {
-                    sender_byte = sender_buffer[0];
+                    sender_byte = i2c_addres;
                     i2c_state = I2C_SENDER;
                 }
                 else if(receiver_count)
                 {
-                    receiver_buffer[0] = 0;
                     i2c_state = I2C_RECEIVER;
                 }
                 else
@@ -125,7 +132,7 @@ void Timer3_ISR(void) interrupt(19)
                 if(++bit_index > 8)
                 {
                     bit_index = 0;
-                    ack_delay = 0;
+                    delay_cnt = 0;
                     IN_SDA();
                     i2c_state = I2C_GACK;
                 }
@@ -155,19 +162,20 @@ void Timer3_ISR(void) interrupt(19)
                 clock_flag = true;
                 if(bit_index == 0)
                 {
-                    if(++ack_delay < CLK_STRETCHING_DELAY_BIT)
+                    if(++delay_cnt < CLK_STRETCHING_DELAY_BIT)
                     {
-                        clock_flag = false;                        
+                        clock_flag = false;
                     }
                     else
                     {
                         ++bit_index;
                     }
-                }                
+                }
                 else if(++bit_index > 8)
                 {
                     bit_index = 0;
-                    receiver_buffer[receiver_index] = i2c_byte;
+                    *receiver_ptr = i2c_byte;
+                    receiver_ptr++;
                     clock_flag = false;
                     if(++receiver_index < receiver_count)
                     {
@@ -199,7 +207,7 @@ void Timer3_ISR(void) interrupt(19)
             {
                 SET_SCL();
                 bit_index = 1;
-                ack_delay = 0;
+                delay_cnt = 0;
             }
             else if(bit_index == 1)
             {
@@ -207,7 +215,7 @@ void Timer3_ISR(void) interrupt(19)
                 {
                     bit_index = 2;
                 }
-                else if(++ack_delay > ACK_DELAY_BIT)
+                else if(++delay_cnt > ACK_DELAY_BIT)
                 {
                     bit_index = 0;
                     i2c_state = I2C_STOP;
@@ -220,7 +228,8 @@ void Timer3_ISR(void) interrupt(19)
                 clock_flag = false;
                 if(sender_index < sender_count)
                 {
-                    sender_byte = sender_buffer[sender_index++];
+                    sender_byte = *sender_ptr++;
+                    ++sender_index;
                     OUT_SDA();
                     i2c_state = I2C_SENDER;
                 }
@@ -248,7 +257,7 @@ void Timer3_ISR(void) interrupt(19)
                 CLR_SCL();
                 IN_SDA();
                 clock_flag = false;
-                ack_delay = 0;
+                delay_cnt = 0;
                 bit_index = 0;
                 i2c_state = I2C_RECEIVER;
             }
@@ -282,6 +291,11 @@ void Timer3_ISR(void) interrupt(19)
         default:
             break;
     }
+    if(++i2c_tick_ms > (1000 / I2C_BIT_DELAY_US))
+    {
+        i2c_tick_ms = 0;
+        Link_Tick_Ms();
+    }
     IRCON2 &= ~0x10; // INT CLR
     TIMER3_CFG |= 0x01; // re-enb
     portEXIT_CRITICAL();
@@ -296,17 +310,15 @@ void vI2CMasterWriteData(uint8_t deviceAddr, uint8_t *dataSource, uint8_t length
 
     while(i2c_state != I2C_IDLE);
 
-    sender_buffer[0] = (deviceAddr & 0xFE);
+    i2c_addres = (deviceAddr & 0xFE);
 
-    for(i = 0; i < lengthOfData; i++)
-    {
-        sender_buffer[i + 1] = dataSource[i];
-    }
+    sender_ptr = dataSource;
+
     sender_count = lengthOfData + 1;
+
     receiver_count = 0;
 
     i2c_state = I2C_START;
-    while(i2c_state != I2C_IDLE);
 }
 
 /*-----------------------------------------------------------*/
@@ -317,22 +329,14 @@ void vI2CMasterReadData(uint8_t deviceAddr, uint8_t *target, uint8_t lengthOfDat
 
     while(i2c_state != I2C_IDLE);
 
-    for(i = 0; i < lengthOfData; i++)
-    {
-        receiver_buffer[i] = 0;
-    }
+    i2c_addres = (deviceAddr | 0x1);
 
-    sender_buffer[0] = (deviceAddr | 0x1);
     sender_count = 1;
     receiver_count = lengthOfData;
 
-    i2c_state = I2C_START;
-    while(i2c_state != I2C_IDLE);
+    receiver_ptr = target;
 
-    for(i = 0; i < lengthOfData; i++)
-    {
-        target[i] = receiver_buffer[i];
-    }
+    i2c_state = I2C_START;
 }
 
 /*-----------------------------------------------------------*/

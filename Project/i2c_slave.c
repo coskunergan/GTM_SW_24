@@ -63,7 +63,7 @@ void xI2CSlaveInitMinimal(unsigned portBASE_TYPE uxRxQueueLength, unsigned portB
         REG_ADDR = 0x1B;
         REG_DATA |= 0x10; // SDA PullUp Enb
         REG_ADDR = 0x1B;
-        REG_DATA |= 0x20; // sCL PullUp Enb
+        REG_DATA |= 0x20; // SCL PullUp Enb
         REG_ADDR = 0x27;
         REG_DATA &= ~0x01;// SDA Touch Disable
         TRISE |= 0x10;
