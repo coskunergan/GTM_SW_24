@@ -11,12 +11,6 @@
 
 #include "FreeRTOS.h"
 
-#define NUMBER_OF_R_ZONE     0
-#define NUMBER_OF_L_ZONE     4
-#define R_ZONE_OFFSET        8
-#define FRAME_TRY_COUNT      8
-#define LOST_FRAME_TRY_COUNT 8
-
 #define I2C_BIT_DELAY_US   100
 #define ACK_DELAY_BIT       50 // ~6mSn
 #define CLK_STRETCHING_DELAY_BIT  17 // ~2.05mSn

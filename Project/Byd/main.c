@@ -877,11 +877,13 @@ static void vI2CMaster(void *pvParameters)
 
     xI2CMasterInitMinimal();
 
-    // while(1)
-    // {
-    //     vTaskDelay(portTICK_TO_MS(10));
-    //     Link_Procces();
-    // }
+    Link_Init();
+
+    while(1)
+    {
+        vTaskDelay(portTICK_TO_MS(10));
+        Link_Procces();
+    }
 
     CLR_SCL();
     CLR_SDA();
