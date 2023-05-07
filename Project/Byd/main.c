@@ -881,8 +881,7 @@ static void vI2CMaster(void *pvParameters)
 
     while(1)
     {
-        vTaskDelay(portTICK_TO_MS(10));
-        Link_Procces();
+        vTaskDelay(portTICK_TO_MS(10));        
     }
 
     CLR_SCL();

@@ -28,9 +28,32 @@
 #define NACK    1
 #define ACK     0
 
+typedef enum
+{
+    I2C_IDLE = 0,
+    I2C_START,
+    I2C_SENDER,
+    I2C_RECEIVER,
+    I2C_GACK,
+    I2C_ACK,
+    I2C_NACK,
+    I2C_STOP
+} I2CState_t;
+
+typedef enum
+{
+    I2C_SETUP_CLIENT_RESET = 0,
+    I2C_SETUP_CLIENT_WAIT,
+    I2C_SETUP_SEND_ADDR,
+    I2C_SETUP_READ_DATA,
+    I2C_SETUP_READY,
+    I2C_SETUP_FAIL
+} I2CSetup_t;
+
 void xI2CMasterInitMinimal(void);
 void vI2CMasterWriteData(uint8_t deviceAddr, uint8_t *dataSource, uint8_t lengthOfData);
 void vI2CMasterReadData(uint8_t deviceAddr, uint8_t *target, uint8_t lengthOfData);
+I2CState_t vI2CMasterGetState(void);
 void vI2CMasterClose(void);
 
 #endif /* ifndef I2C_INT_MASTER_H */

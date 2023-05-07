@@ -20,14 +20,16 @@ typedef enum
 {
     LINK_SETUP_RESET = 0,
     LINK_SETUP_WAIT,
-    LINK_SETUP_SEND_ADDR_L,
+    LINK_SETUP_SEND_ADDR,
     LINK_SETUP_READ_DATA_L,
     LINK_SETUP_READ_DATA_RESULT_L,
+    LINK_SETUP_PREV_LINK_L,
     LINK_SETUP_NEXT_LINK_L,
-    LINK_SETUP_SEND_ADDR_R,
     LINK_SETUP_READ_DATA_R,
     LINK_SETUP_READ_DATA_RESULT_R,
+    LINK_SETUP_PREV_LINK_R,
     LINK_SETUP_NEXT_LINK_R,
+    LINK_SETUP_CONDITION_CHECK,
     LINK_SETUP_READ_LOOP,
     LINK_SETUP_WRITE_LOOP,
     LINK_SETUP_FAIL
@@ -58,10 +60,10 @@ void Link_Init(void)
     procces_delay_ms = POWER_ON_DELAY_MS;
     link_setup_step = LINK_SETUP_RESET;
     error = NO_FRAME_ERR;
-    l_ok = false;
-    r_ok = false;
+    l_ok = true;
+    r_ok = true;
     try_cnt = 0;
-    client = 1;
+    client = 0;
     number_of_r_zone = NUMBER_OF_R_ZONE;
     number_of_l_zone = NUMBER_OF_L_ZONE;
     lost_frame_cnt = 0;
@@ -82,11 +84,14 @@ void Link_Init(void)
 
 void Link_Tick_Ms(void)
 {
-    if(procces_delay_ms)
+    if(vI2CMasterGetState() == I2C_IDLE)
     {
-        if(--procces_delay_ms == 0)
+        if(procces_delay_ms)
         {
-            procces_flag = true;
+            if(--procces_delay_ms == 0)
+            {
+                procces_flag = true;
+            }
         }
     }
 }
@@ -151,88 +156,179 @@ void Link_Procces(void)
                 link_setup_step = LINK_SETUP_WAIT;
                 break;
             case LINK_SETUP_WAIT:
-                SET_SDA();
                 SET_SCL();
                 procces_delay_ms = 25;
-                link_setup_step = LINK_SETUP_SEND_ADDR_L;
+                link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                SET_SDA();
                 break;
-            case LINK_SETUP_SEND_ADDR_L:
-                procces_delay_ms = 50;
-                if(number_of_l_zone)
+            case LINK_SETUP_CONDITION_CHECK:
+                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                if(number_of_r_zone || number_of_l_zone)
                 {
-                    Sent_Set_Adr(client);
-                    link_setup_step = LINK_SETUP_READ_DATA_L;
-                }
-                else
-                {
-                    client = 1;
-                    link_setup_step = LINK_SETUP_SEND_ADDR_R;
-                }
-                break;
-            case LINK_SETUP_SEND_ADDR_R:
-                procces_delay_ms = 50;
-                if(number_of_r_zone)
-                {
-                    Sent_Set_Adr(client + R_ZONE_OFFSET);
-                    link_setup_step = LINK_SETUP_READ_DATA_R;
+                    link_setup_step = LINK_SETUP_SEND_ADDR;
+                    if(l_ok && r_ok)
+                    {
+                        ++client;
+                        try_cnt = 0;
+                        r_ok = l_ok = false;
+                    }
+                    else if(++try_cnt > FRAME_TRY_COUNT)
+                    {
+                        link_setup_step = LINK_SETUP_FAIL;
+                    }
                 }
                 else
                 {
                     link_setup_step = LINK_SETUP_READ_LOOP;
                 }
                 break;
+            case LINK_SETUP_SEND_ADDR:
+                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                Sent_Set_Adr(client);
+                if(number_of_l_zone)
+                {
+                    link_setup_step = LINK_SETUP_READ_DATA_L;
+                }
+                else
+                {
+                    l_ok = true;
+                    if(number_of_r_zone)
+                    {
+                        link_setup_step = LINK_SETUP_READ_DATA_R;
+                    }
+                }
+                break;
+            /////////////////// L Console ///////////////////////////
             case LINK_SETUP_READ_DATA_L:
-                procces_delay_ms = 50;
+                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
                 Sent_Read_Adr(client);
                 link_setup_step = LINK_SETUP_READ_DATA_RESULT_L;
                 break;
             case LINK_SETUP_READ_DATA_RESULT_L:
-                procces_delay_ms = 50;
+                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
                 if(tx_frames[client - 1].crc == CaclCRC16((uint8_t *)&tx_frames[client - 1], 2))
                 {
                     --number_of_l_zone;
-                    ++client;
-                    try_cnt = 0;
-                    link_setup_step = LINK_SETUP_NEXT_LINK_L;
+                    l_ok = true;
+                    if(number_of_l_zone)
+                    {
+                        link_setup_step = LINK_SETUP_NEXT_LINK_L;
+                    }
+                    else
+                    {
+                        if(number_of_r_zone)
+                        {
+                            link_setup_step = LINK_SETUP_READ_DATA_R;
+                        }
+                        else
+                        {
+                            r_ok = true;
+                            link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                        }
+                    }
                 }
-                else if(++try_cnt > FRAME_TRY_COUNT)
+                else if(client > 1)
                 {
-                    link_setup_step = LINK_SETUP_FAIL;
+                    link_setup_step = LINK_SETUP_PREV_LINK_L;
                 }
                 else
                 {
-                    link_setup_step = LINK_SETUP_SEND_ADDR_L;
+                    if(number_of_r_zone)
+                    {
+                        link_setup_step = LINK_SETUP_READ_DATA_R;
+                    }
+                    else
+                    {
+                        r_ok = true;
+                        link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                    }
                 }
                 break;
             case LINK_SETUP_NEXT_LINK_L:
-                procces_delay_ms = 50;
-                Sent_Next_Link(client - 1);
-                link_setup_step = LINK_SETUP_SEND_ADDR_L;
+                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                Sent_Next_Link(client);
+                if(number_of_r_zone)
+                {
+                    link_setup_step = LINK_SETUP_READ_DATA_R;
+                }
+                else
+                {
+                    r_ok = true;
+                    link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                }
                 break;
+            case LINK_SETUP_PREV_LINK_L:
+                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                Sent_Next_Link(client - 1);
+                if(number_of_r_zone)
+                {
+                    link_setup_step = LINK_SETUP_READ_DATA_R;
+                }
+                else
+                {
+                    r_ok = true;
+                    link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                }
+                break;
+            /////////////////// R Console ///////////////////////////
+            case LINK_SETUP_READ_DATA_R:
+                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                Sent_Read_Adr(client + R_ZONE_OFFSET);
+                link_setup_step = LINK_SETUP_READ_DATA_RESULT_L;
+                break;
+            case LINK_SETUP_READ_DATA_RESULT_R:
+                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                if(tx_frames[client + (R_ZONE_OFFSET - 1)].crc == CaclCRC16((uint8_t *)&tx_frames[client + (R_ZONE_OFFSET - 1)], 2))
+                {
+                    --number_of_r_zone;
+                    r_ok = true;
+                    link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                }
+                else if(client > 1)
+                {
+                    link_setup_step = LINK_SETUP_PREV_LINK_R;
+                }
+                else
+                {
+                    link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                }
+                break;
+            case LINK_SETUP_NEXT_LINK_R:
+                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                Sent_Next_Link(client + R_ZONE_OFFSET);
+                link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                break;
+            case LINK_SETUP_PREV_LINK_R:
+                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                Sent_Next_Link(client + (R_ZONE_OFFSET - 1));
+                link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                break;
+            //////////////////////////////////////////////
             case LINK_SETUP_FAIL:
                 procces_delay_ms = 250;
                 break;
             case LINK_SETUP_READ_LOOP:
-                procces_delay_ms = 25;
+                procces_delay_ms = LOOP_SEPERATE_DELAY_MS;
                 link_setup_step = LINK_SETUP_WRITE_LOOP;
-                Sent_Read_Adr(client);
-                break;
-            case LINK_SETUP_WRITE_LOOP:
-                procces_delay_ms = 25;
-                link_setup_step = LINK_SETUP_READ_LOOP;
-                rx_frames[0].led1 = 0xFF;
-                rx_frames[0].led2 = 0xFF;
-                rx_frames[0].led3 = 0x03;              
-                Sent_Leds_Frame(client);
                 if(++client > TOTAL_ZONE_NUMBER)
                 {
                     client = 1;
                 }
+                Sent_Read_Adr(client);
+                break;
+            case LINK_SETUP_WRITE_LOOP:
+                procces_delay_ms = LOOP_SEPERATE_DELAY_MS;
+                link_setup_step = LINK_SETUP_READ_LOOP;
+                rx_frames[0].led1 = 0xFF;
+                rx_frames[0].led2 = 0xFF;
+                rx_frames[0].led3 = 0x03;
+                Sent_Leds_Frame((TOTAL_ZONE_NUMBER + 1) - client);
                 break;
             default:
                 break;
         }
     }
+
 }
 
 /*-----------------------------------------------------------*/

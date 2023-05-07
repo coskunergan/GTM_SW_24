@@ -14,28 +14,6 @@
 #include "task.h"
 #include "i2c_int_master.h"
 
-typedef enum
-{
-    I2C_IDLE = 0,
-    I2C_START,
-    I2C_SENDER,
-    I2C_RECEIVER,
-    I2C_GACK,
-    I2C_ACK,
-    I2C_NACK,
-    I2C_STOP
-} I2CState_t;
-
-typedef enum
-{
-    I2C_SETUP_CLIENT_RESET = 0,
-    I2C_SETUP_CLIENT_WAIT,
-    I2C_SETUP_SEND_ADDR,
-    I2C_SETUP_READ_DATA,
-    I2C_SETUP_READY,
-    I2C_SETUP_FAIL
-} I2CSetup_t;
-
 volatile I2CState_t i2c_state = I2C_IDLE;
 volatile uint8_t i2c_addres;
 volatile uint8_t sender_index;
@@ -289,6 +267,7 @@ void Timer3_ISR(void) interrupt(19)
             break;
         case I2C_IDLE:
         default:
+            Link_Procces();
             break;
     }
     //-------------------
@@ -310,7 +289,7 @@ void vI2CMasterWriteData(uint8_t deviceAddr, uint8_t *dataSource, uint8_t length
 {
     uint8_t i;
 
-    while(i2c_state != I2C_IDLE);
+   //while(i2c_state != I2C_IDLE);
 
     i2c_addres = (deviceAddr & 0xFE);
 
@@ -329,7 +308,7 @@ void vI2CMasterReadData(uint8_t deviceAddr, uint8_t *target, uint8_t lengthOfDat
 {
     uint8_t i;
 
-    while(i2c_state != I2C_IDLE);
+    //while(i2c_state != I2C_IDLE);
 
     i2c_addres = (deviceAddr | 0x1);
 
@@ -339,6 +318,13 @@ void vI2CMasterReadData(uint8_t deviceAddr, uint8_t *target, uint8_t lengthOfDat
     receiver_ptr = target;
 
     i2c_state = I2C_START;
+}
+
+/*-----------------------------------------------------------*/
+
+I2CState_t vI2CMasterGetState(void)
+{
+    return i2c_state;
 }
 
 /*-----------------------------------------------------------*/

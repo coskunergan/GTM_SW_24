@@ -13,12 +13,14 @@
 
 #define NUMBER_OF_R_ZONE     0
 #define NUMBER_OF_L_ZONE     4
-#define R_ZONE_OFFSET        8
+#define R_ZONE_OFFSET        NUMBER_OF_L_ZONE
 #define FRAME_TRY_COUNT      8
 #define LOST_FRAME_TRY_COUNT 8
 
 #define POWER_ON_DELAY_MS  250
 #define FRAME_WAIT_DELAY_MS  5 
+#define SETUP_SEPERATE_DELAY_MS 20
+#define LOOP_SEPERATE_DELAY_MS  5
 
 #define TOTAL_ZONE_NUMBER     (NUMBER_OF_R_ZONE + NUMBER_OF_L_ZONE)
 #define PROCCES_MS(t)     (t)
