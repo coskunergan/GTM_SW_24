@@ -165,7 +165,7 @@ void Link_Procces(void)
                 SET_SDA();
                 break;
             case LINK_SETUP_CONDITION_CHECK:
-                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                procces_delay_ms = 1;
                 if(number_of_r_zone || number_of_l_zone)
                 {
                     link_setup_step = LINK_SETUP_SEND_ADDR;
@@ -203,7 +203,7 @@ void Link_Procces(void)
                 break;
             /////////////////// L Console ///////////////////////////
             case LINK_SETUP_READ_DATA_L:
-                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                procces_delay_ms = 1;
                 Sent_Read_Adr(client);
                 link_setup_step = LINK_SETUP_READ_DATA_RESULT_L;
                 break;
@@ -275,7 +275,7 @@ void Link_Procces(void)
                 break;
             /////////////////// R Console ///////////////////////////
             case LINK_SETUP_READ_DATA_R:
-                procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
+                procces_delay_ms = 1;
                 Sent_Read_Adr(client + R_ZONE_OFFSET);
                 link_setup_step = LINK_SETUP_READ_DATA_RESULT_L;
                 break;
@@ -309,19 +309,57 @@ void Link_Procces(void)
             //////////////////////////////////////////////
             case LINK_READ_LOOP:
                 procces_delay_ms = 1;
-                link_setup_step = LINK_READ_RESULT;
-                if(++client > TOTAL_ZONE_NUMBER)
+                if(number_of_l_zone)
                 {
-                    client = 1;
+                    client = number_of_l_zone;
+                    --number_of_l_zone;
+                    link_setup_step = LINK_READ_RESULT;
+                    Sent_Read_Adr(client);
                 }
-                Sent_Read_Adr(client);
+                else if(number_of_r_zone)
+                {
+                    client = number_of_r_zone + R_ZONE_OFFSET;
+                    --number_of_r_zone;
+                    link_setup_step = LINK_READ_RESULT;
+                    Sent_Read_Adr(client);
+                }
+                else
+                {
+                    number_of_r_zone = NUMBER_OF_R_ZONE;
+                    number_of_l_zone = NUMBER_OF_L_ZONE;
+                    link_setup_step = LINK_WRITE_LOOP;
+                }
+                if(lost_frame_cnt > LOST_FRAME_TRY_COUNT)
+                {
+                    link_setup_step = LINK_SETUP_RESET;
+                }
                 break;
             case LINK_READ_RESULT:
                 procces_delay_ms = LOOP_SEPERATE_DELAY_MS;
-                link_setup_step = LINK_WRITE_LOOP;
                 if(tx_temp_frame.crc == CaclCRC16((uint8_t *)&tx_temp_frame, 2))
                 {
                     tx_frames[client - 1] = tx_temp_frame;
+                    if(lost_frame_adr == client)
+                    {
+                        lost_frame_cnt = 0;
+                        lost_frame_adr = 0;
+                    }
+                    link_setup_step = LINK_WRITE_LOOP;
+                }
+                else
+                {
+                    if(lost_frame_adr == 0)
+                    {
+                        lost_frame_adr = client;
+                    }
+                    else
+                    {
+                        if(lost_frame_adr == client)
+                        {
+                            lost_frame_cnt++;
+                        }
+                    }
+                    link_setup_step = LINK_READ_LOOP;
                 }
                 break;
             case LINK_WRITE_LOOP:
