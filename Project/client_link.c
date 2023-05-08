@@ -35,11 +35,11 @@ typedef enum
     LINK_WRITE_LOOP
 } LinkSetup_t;
 
-volatile Tx_Frame_t tx_frames[TOTAL_ZONE_NUMBER];
-volatile Rx_Frame_t rx_frames[TOTAL_ZONE_NUMBER];
+volatile Read_Frame_t read_frames[TOTAL_ZONE_NUMBER];
+volatile Write_Frame_t write_frames[TOTAL_ZONE_NUMBER];
 
-volatile Tx_Frame_t tx_temp_frame;
-volatile Rx_Frame_t rx_temp_frame;
+volatile Read_Frame_t read_temp_frame;
+volatile Write_Frame_t write_temp_frame;
 
 uint8_t procces_delay_ms;
 LinkSetup_t link_setup_step;
@@ -65,12 +65,12 @@ void Link_Init(void)
 
     for(uint8_t i = 0; i < TOTAL_ZONE_NUMBER; i++)
     {
-        rx_frames[i].frame = FRAME_WRITE_LEDS;
-        rx_frames[i].slider.value = 0xF;
-        rx_frames[i].led1 = 0xFF;
-        rx_frames[i].led2 = 0xFF;
-        rx_frames[i].led3 = 0x03;
-        rx_frames[i].crc = CaclCRC16((uint8_t *)&rx_frames[i], 5);
+        write_frames[i].frame = FRAME_WRITE_LEDS;
+        write_frames[i].slider.value = 0xF;
+        write_frames[i].led1 = 0xFF;
+        write_frames[i].led2 = 0xFF;
+        write_frames[i].led3 = 0x03;
+        write_frames[i].crc = CaclCRC16((uint8_t *)&write_frames[i], 5);
     }
 }
 
@@ -94,44 +94,44 @@ void Link_Tick_Ms(void)
 
 static void Sent_Set_Adr(uint8_t client)
 {
-    rx_temp_frame.frame = FRAME_ADR_SET;
-    rx_temp_frame.slider.value = client;
-    rx_temp_frame.led1 = 0xFF;
-    rx_temp_frame.led2 = 0xFF;
-    rx_temp_frame.led3 = 0xFF;
-    rx_temp_frame.crc = CaclCRC16((uint8_t *)&rx_temp_frame, 5);
-    vI2CMasterWriteData(0xFF, (uint8_t *)&rx_temp_frame, 7);
+    write_temp_frame.frame = FRAME_ADR_SET;
+    write_temp_frame.slider.value = client;
+    write_temp_frame.led1 = 0xFF;
+    write_temp_frame.led2 = 0xFF;
+    write_temp_frame.led3 = 0xFF;
+    write_temp_frame.crc = CaclCRC16((uint8_t *)&write_temp_frame, 5);
+    vI2CMasterWriteData(0xFF, (uint8_t *)&write_temp_frame, 7);
 }
 
 /*-----------------------------------------------------------*/
 
 static void Sent_Next_Link(uint8_t client)
 {
-    rx_temp_frame.frame = FRAME_NEXT_LINK;
-    rx_temp_frame.slider.value = 0xFF;
-    rx_temp_frame.led1 = 0xFF;
-    rx_temp_frame.led2 = 0xFF;
-    rx_temp_frame.led3 = 0xFF;
-    rx_temp_frame.crc = CaclCRC16((uint8_t *)&rx_temp_frame, 5);
-    vI2CMasterWriteData(client << 1, (uint8_t *)&rx_temp_frame, 7);
+    write_temp_frame.frame = FRAME_NEXT_LINK;
+    write_temp_frame.slider.value = 0xFF;
+    write_temp_frame.led1 = 0xFF;
+    write_temp_frame.led2 = 0xFF;
+    write_temp_frame.led3 = 0xFF;
+    write_temp_frame.crc = CaclCRC16((uint8_t *)&write_temp_frame, 5);
+    vI2CMasterWriteData(client << 1, (uint8_t *)&write_temp_frame, 7);
 }
 
 /*-----------------------------------------------------------*/
 
 static void Sent_Leds_Frame(uint8_t client)
 {
-    rx_frames[client - 1].frame = FRAME_WRITE_LEDS;
-    rx_frames[client - 1].slider.value = 0x10 + client;
-    rx_frames[client - 1].crc = CaclCRC16((uint8_t *)&rx_frames[client - 1], 5);
-    vI2CMasterWriteData(client << 1, (uint8_t *)&rx_frames[client - 1], 7);
+    write_frames[client - 1].frame = FRAME_WRITE_LEDS;
+    write_frames[client - 1].slider.value = 0x10 + client;
+    write_frames[client - 1].crc = CaclCRC16((uint8_t *)&write_frames[client - 1], 5);
+    vI2CMasterWriteData(client << 1, (uint8_t *)&write_frames[client - 1], 7);
 }
 
 /*-----------------------------------------------------------*/
 
 static void Sent_Read_Adr(uint8_t client)
 {
-    tx_temp_frame.crc = 0;
-    vI2CMasterReadData(client << 1, (uint8_t *)&tx_temp_frame, 4);
+    read_temp_frame.crc = 0;
+    vI2CMasterReadData(client << 1, (uint8_t *)&read_temp_frame, 4);
 }
 
 /*-----------------------------------------------------------*/
@@ -209,7 +209,7 @@ void Link_Procces(void)
                 break;
             case LINK_SETUP_READ_DATA_RESULT_L:
                 procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
-                if(tx_temp_frame.crc == CaclCRC16((uint8_t *)&tx_temp_frame, 2))
+                if(read_temp_frame.crc == CaclCRC16((uint8_t *)&read_temp_frame, 2))
                 {
                     --number_of_l_zone;
                     l_ok = true;
@@ -281,7 +281,7 @@ void Link_Procces(void)
                 break;
             case LINK_SETUP_READ_DATA_RESULT_R:
                 procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
-                if(tx_temp_frame.crc == CaclCRC16((uint8_t *)&tx_temp_frame, 2))
+                if(read_temp_frame.crc == CaclCRC16((uint8_t *)&read_temp_frame, 2))
                 {
                     --number_of_r_zone;
                     r_ok = true;
@@ -327,7 +327,7 @@ void Link_Procces(void)
                 {
                     number_of_r_zone = NUMBER_OF_R_ZONE;
                     number_of_l_zone = NUMBER_OF_L_ZONE;
-                    link_setup_step = LINK_WRITE_LOOP;
+                    link_setup_step = LINK_READ_LOOP;
                 }
                 if(lost_frame_cnt > LOST_FRAME_TRY_COUNT)
                 {
@@ -336,9 +336,9 @@ void Link_Procces(void)
                 break;
             case LINK_READ_RESULT:
                 procces_delay_ms = LOOP_SEPERATE_DELAY_MS;
-                if(tx_temp_frame.crc == CaclCRC16((uint8_t *)&tx_temp_frame, 2))
+                if(read_temp_frame.crc == CaclCRC16((uint8_t *)&read_temp_frame, 2))
                 {
-                    tx_frames[client - 1] = tx_temp_frame;
+                    read_frames[client - 1] = read_temp_frame;
                     if(lost_frame_adr == client)
                     {
                         lost_frame_cnt = 0;
@@ -365,7 +365,25 @@ void Link_Procces(void)
             case LINK_WRITE_LOOP:
                 procces_delay_ms = LOOP_SEPERATE_DELAY_MS;
                 link_setup_step = LINK_READ_LOOP;
-                Sent_Leds_Frame((TOTAL_ZONE_NUMBER + 1) - client);
+                if(TOTAL_ZONE_NUMBER > 2)
+                {
+                    if((client + 2) <= TOTAL_ZONE_NUMBER)
+                    {
+                        Sent_Leds_Frame(client + 2);
+                    }
+                    else if(client == (TOTAL_ZONE_NUMBER - 1))
+                    {
+                        Sent_Leds_Frame(1);
+                    }
+                    else if(client == TOTAL_ZONE_NUMBER)
+                    {
+                        Sent_Leds_Frame(2);
+                    }
+                }
+                else
+                {
+                    Sent_Leds_Frame((client == 2) ? 1 : client);
+                }
                 break;
             default:
                 break;

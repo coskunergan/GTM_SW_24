@@ -101,8 +101,8 @@ typedef struct
     uint8_t off_time;
 } BuzzerTone_t;
 
-Tx_Frame_t tx_frame;
-Rx_Frame_t rx_frame;
+Read_Frame_t read_frame;
+Write_Frame_t write_frame;
 
 Slider_t slider_cmd;
 bool direction_state = false;
@@ -416,7 +416,7 @@ static void vProcces(void *pvParameters)
 
         key_press = Get_Key_Table((uint64_t)((uint64_t)keys_flag_h << 32) | keys_flag_l);
 
-        tx_frame.touch = key_press;
+        read_frame.touch = key_press;
 
         if(key_press == KEY_RELEASE)
         {
@@ -600,7 +600,7 @@ static void vKeyRunner(void *pvParameters)
                 else if((key_press >= KEY_SLIDER_0) && (key_press <= KEY_SLIDER_P))
                 {
                     slider_value = key_press - KEY_SLIDER_0;
-                    tx_frame.slider.bits.slider = slider_value;
+                    read_frame.slider.bits.slider = slider_value;
                     Display_BarWrite(CHIP_WHITE, 10, true);
                     Display_BarWrite(CHIP_RED, 10, false);
                     Display_SliderWrite(CHIP_WHITE, 10, true);
@@ -1125,25 +1125,25 @@ static void vI2CSlaveRx(void *pvParameters)
         if(xSemaphoreTake(xSlaveReceivedSemaphore, portTICK_TO_MS(10)) == pdPASS)
         {
             uint8_t index = 0;
-            while(xQueueReceive(xSlaveReceivedQueue, (uint8_t *)((uint8_t *)rx_frame + index), 0) == (portBASE_TYPE) pdTRUE)
+            while(xQueueReceive(xSlaveReceivedQueue, (uint8_t *)((uint8_t *)write_frame + index), 0) == (portBASE_TYPE) pdTRUE)
             {
                 if(++index > 6)
                 {
                     break;
                 }
             }
-            if(rx_frame.crc == CaclCRC16((uint8_t *)rx_frame, 5))
+            if(write_frame.crc == CaclCRC16((uint8_t *)write_frame, 5))
             {
-                switch(rx_frame.frame)
+                switch(write_frame.frame)
                 {
                     case SET_ADR_FRAME:
                         if(direction_state)
                         {
-                            vI2CSlaveAddrSet(rx_frame.slider.value + R_ZONE_OFFSET);
+                            vI2CSlaveAddrSet(write_frame.slider.value + R_ZONE_OFFSET);
                         }
                         else
                         {
-                            vI2CSlaveAddrSet(rx_frame.slider.value);
+                            vI2CSlaveAddrSet(write_frame.slider.value);
                         }
                         break;
                     case NEXT_LINK_FRAME:
@@ -1159,24 +1159,24 @@ static void vI2CSlaveRx(void *pvParameters)
                         }
                         break;
                     case WRITE_LED_FRAME:
-                        slider_cmd.value = rx_frame.slider.value;
+                        slider_cmd.value = write_frame.slider.value;
                         if(mem_mode != slider_cmd.bits.mode)
                         {
                             mem_mode = slider_cmd.bits.mode;
-                            key_command = tx_frame.slider.bits.slider + KEY_SLIDER_0;
+                            key_command = read_frame.slider.bits.slider + KEY_SLIDER_0;
                             xSemaphoreGive(xKeySemaphore);
                         }
-                        if(tx_frame.slider.bits.slider != slider_cmd.bits.slider && slider_cmd.bits.slider != 0xF)
+                        if(read_frame.slider.bits.slider != slider_cmd.bits.slider && slider_cmd.bits.slider != 0xF)
                         {
                             key_command = slider_cmd.bits.slider + KEY_SLIDER_0;
                             xSemaphoreGive(xKeySemaphore);
                         }
-                        if(mem_led1 != rx_frame.led1)
+                        if(mem_led1 != write_frame.led1)
                         {
-                            mem_led1 = rx_frame.led1;
+                            mem_led1 = write_frame.led1;
                             for(i = 0; i < 8; i++)
                             {
-                                if(rx_frame.led1 & 0x1)
+                                if(write_frame.led1 & 0x1)
                                 {
                                     Display_IconWrite(RED_WARM_MIN + i, true);
                                 }
@@ -1184,15 +1184,15 @@ static void vI2CSlaveRx(void *pvParameters)
                                 {
                                     Display_IconWrite(RED_WARM_MIN + i, false);
                                 }
-                                rx_frame.led1 >>= 1;
+                                write_frame.led1 >>= 1;
                             }
                         }
-                        if(mem_led2 != rx_frame.led2)
+                        if(mem_led2 != write_frame.led2)
                         {
-                            mem_led2 = rx_frame.led2;
+                            mem_led2 = write_frame.led2;
                             for(i = 0; i < 8; i++)
                             {
-                                if(rx_frame.led2 & 0x1)
+                                if(write_frame.led2 & 0x1)
                                 {
                                     Display_IconWrite(WHITE_WARM_MIN + i, true);
                                 }
@@ -1200,14 +1200,14 @@ static void vI2CSlaveRx(void *pvParameters)
                                 {
                                     Display_IconWrite(WHITE_WARM_MIN + i, false);
                                 }
-                                rx_frame.led2 >>= 1;
+                                write_frame.led2 >>= 1;
                             }
 
                         }
-                        if(mem_led3 != rx_frame.led3)
+                        if(mem_led3 != write_frame.led3)
                         {
-                            mem_led3 = rx_frame.led3;
-                            if(rx_frame.led3 & 0x1)
+                            mem_led3 = write_frame.led3;
+                            if(write_frame.led3 & 0x1)
                             {
                                 Display_IconWrite(RED_FUTURE_FONC_2, true);
                             }
@@ -1215,7 +1215,7 @@ static void vI2CSlaveRx(void *pvParameters)
                             {
                                 Display_IconWrite(RED_FUTURE_FONC_2, false);
                             }
-                            if(rx_frame.led3 & 0x2)
+                            if(write_frame.led3 & 0x2)
                             {
                                 Display_IconWrite(WHITE_FUTURE_FONC_2, true);
                             }
@@ -1250,8 +1250,8 @@ static void vI2CSlaveTx(void *pvParameters)
 {
     uint8_t rst_cnt = 0;
 
-    tx_frame.slider.value = 0;
-    tx_frame.touch = 0;
+    read_frame.slider.value = 0;
+    read_frame.touch = 0;
 
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
@@ -1264,11 +1264,11 @@ static void vI2CSlaveTx(void *pvParameters)
         {
             rst_cnt = 0;
             xQueueReset(xSlaveTransmidQueue);
-            xQueueSend(xSlaveTransmidQueue, &tx_frame.slider.value, 0);
-            xQueueSend(xSlaveTransmidQueue, &tx_frame.touch, 0);
-            tx_frame.crc = CaclCRC16((uint8_t *)tx_frame, 2);
-            xQueueSend(xSlaveTransmidQueue, &tx_frame.crc, 0);
-            xQueueSend(xSlaveTransmidQueue, (uint8_t*)&tx_frame.crc + 1, 0);
+            xQueueSend(xSlaveTransmidQueue, &read_frame.slider.value, 0);
+            xQueueSend(xSlaveTransmidQueue, &read_frame.touch, 0);
+            read_frame.crc = CaclCRC16((uint8_t *)read_frame, 2);
+            xQueueSend(xSlaveTransmidQueue, &read_frame.crc, 0);
+            xQueueSend(xSlaveTransmidQueue, (uint8_t*)&read_frame.crc + 1, 0);
         }
         else if(vI2CSlaveAddrGet() != 0x7F)
         {
