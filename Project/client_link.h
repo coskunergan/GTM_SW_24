@@ -11,11 +11,11 @@
 
 #include "FreeRTOS.h"
 
-#define NUMBER_OF_R_ZONE     0
-#define NUMBER_OF_L_ZONE     4
-#define R_ZONE_OFFSET        NUMBER_OF_L_ZONE
+#define NUMBER_OF_R_ZONE     2
+#define NUMBER_OF_L_ZONE     2
+#define R_ZONE_OFFSET        8
 #define FRAME_TRY_COUNT      8
-#define LOST_FRAME_TRY_COUNT 3
+#define LOST_FRAME_TRY_COUNT 8
 
 #define POWER_ON_DELAY_MS      250
 #define CLIENT_RESET_DELAY_MS  250

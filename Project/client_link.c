@@ -66,11 +66,11 @@ void Link_Init(void)
     for(uint8_t i = 0; i < TOTAL_ZONE_NUMBER; i++)
     {
         write_frames[i].frame = FRAME_WRITE_LEDS;
-        write_frames[i].slider.value = 0xF;
-        write_frames[i].led1 = 0xFF;
+        write_frames[i].slider.value = 0x1F;
+        write_frames[i].led1 = i + 1;
         write_frames[i].led2 = 0xFF;
         write_frames[i].led3 = 0x03;
-        write_frames[i].crc = CaclCRC16((uint8_t *)&write_frames[i], 5);
+        write_frames[i].crc = CaclCRC16((uint8_t *)&write_frames[i], 5);        
     }
 }
 
@@ -108,7 +108,7 @@ static void Sent_Set_Adr(uint8_t client)
 static void Sent_Next_Link(uint8_t client)
 {
     write_temp_frame.frame = FRAME_NEXT_LINK;
-    write_temp_frame.slider.value = 0xFF;
+    write_temp_frame.slider.value = 0x1F;
     write_temp_frame.led1 = 0xFF;
     write_temp_frame.led2 = 0xFF;
     write_temp_frame.led3 = 0xFF;
@@ -121,9 +121,15 @@ static void Sent_Next_Link(uint8_t client)
 static void Sent_Leds_Frame(uint8_t client)
 {
     write_frames[client - 1].frame = FRAME_WRITE_LEDS;
-    write_frames[client - 1].slider.value = 0x10 + client;
     write_frames[client - 1].crc = CaclCRC16((uint8_t *)&write_frames[client - 1], 5);
-    vI2CMasterWriteData(client << 1, (uint8_t *)&write_frames[client - 1], 7);
+    if(client > NUMBER_OF_L_ZONE)
+    {
+        vI2CMasterWriteData((client + (R_ZONE_OFFSET - NUMBER_OF_L_ZONE)) << 1, (uint8_t *)&write_frames[client - 1], 7);
+    }
+    else
+    {
+        vI2CMasterWriteData(client << 1, (uint8_t *)&write_frames[client - 1], 7);
+    }
 }
 
 /*-----------------------------------------------------------*/
@@ -277,7 +283,7 @@ void Link_Procces(void)
             case LINK_SETUP_READ_DATA_R:
                 procces_delay_ms = 1;
                 Sent_Read_Adr(client + R_ZONE_OFFSET);
-                link_setup_step = LINK_SETUP_READ_DATA_RESULT_L;
+                link_setup_step = LINK_SETUP_READ_DATA_RESULT_R;
                 break;
             case LINK_SETUP_READ_DATA_RESULT_R:
                 procces_delay_ms = SETUP_SEPERATE_DELAY_MS;
@@ -285,7 +291,14 @@ void Link_Procces(void)
                 {
                     --number_of_r_zone;
                     r_ok = true;
-                    link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                    if(number_of_r_zone)
+                    {
+                        link_setup_step = LINK_SETUP_NEXT_LINK_R;
+                    }
+                    else
+                    {
+                        link_setup_step = LINK_SETUP_CONDITION_CHECK;
+                    }
                 }
                 else if(client > 1)
                 {
@@ -318,10 +331,10 @@ void Link_Procces(void)
                 }
                 else if(number_of_r_zone)
                 {
-                    client = number_of_r_zone + R_ZONE_OFFSET;
+                    client = number_of_r_zone + NUMBER_OF_L_ZONE;
                     --number_of_r_zone;
                     link_setup_step = LINK_READ_RESULT;
-                    Sent_Read_Adr(client);
+                    Sent_Read_Adr(client + (R_ZONE_OFFSET - NUMBER_OF_L_ZONE));
                 }
                 else
                 {
@@ -382,7 +395,7 @@ void Link_Procces(void)
                 }
                 else
                 {
-                    Sent_Leds_Frame((client == 2) ? 1 : client);
+                    Sent_Leds_Frame((client == 2) ? 1 : 2);
                 }
                 break;
             default:
