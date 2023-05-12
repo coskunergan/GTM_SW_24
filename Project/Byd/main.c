@@ -375,7 +375,7 @@ static void vDisplayTask(void *pvParameters)
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    vSemaphoreCreateBinary(xDisplaySemaphore);
+    vSemaphoreCreateBinary(xDisplaySemaphore);    
 
     Display_PowerOnTest();
     Display_ContrastWrite(CHIP_RED, HIGH_CONTRAST_CMD);
@@ -383,7 +383,7 @@ static void vDisplayTask(void *pvParameters)
 
     for(;;)
     {
-        xSemaphoreTake(xDisplaySemaphore, portTICK_TO_MS(1000));
+        xSemaphoreTake(xDisplaySemaphore, portTICK_TO_MS(100));
 
         Display_SendData();  // 5.03mSn
 
@@ -392,7 +392,6 @@ static void vDisplayTask(void *pvParameters)
         Display_SendCmd(); // 1.43mSn
 
         vTaskDelay(portTICK_TO_MS(10));
-
     }
 }
 /*-----------------------------------------------------------*/
@@ -1189,6 +1188,7 @@ static void vI2CSlaveRx(void *pvParameters)
                                 }
                                 write_frame.led1 >>= 1;
                             }
+                            xSemaphoreGive(xDisplaySemaphore);
                         }
                         if(mem_led2 != write_frame.led2)
                         {
@@ -1205,7 +1205,7 @@ static void vI2CSlaveRx(void *pvParameters)
                                 }
                                 write_frame.led2 >>= 1;
                             }
-
+                            xSemaphoreGive(xDisplaySemaphore);
                         }
                         if(mem_led3 != write_frame.led3)
                         {
@@ -1226,6 +1226,7 @@ static void vI2CSlaveRx(void *pvParameters)
                             {
                                 Display_IconWrite(WHITE_FUTURE_FONC_2, false);
                             }
+                            xSemaphoreGive(xDisplaySemaphore);
                         }
                         break;
                     default:
