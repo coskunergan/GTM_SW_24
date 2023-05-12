@@ -19,12 +19,10 @@
 
 #define POWER_ON_DELAY_MS      250
 #define CLIENT_RESET_DELAY_MS  250
-#define FRAME_WAIT_DELAY_MS  5 
 #define SETUP_SEPERATE_DELAY_MS 10
 #define LOOP_SEPERATE_DELAY_MS  5
 
 #define TOTAL_ZONE_NUMBER     (NUMBER_OF_R_ZONE + NUMBER_OF_L_ZONE)
-#define PROCCES_MS(t)     (t)
 
 typedef enum
 {

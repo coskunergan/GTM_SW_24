@@ -1,5 +1,5 @@
 
-#define MASTER_BOARD_ACTIVE
+//#define MASTER_BOARD_ACTIVE
 
 #define KEY_LONG_PRESS_COUNT_LIMIT 2  // 1 sn
 

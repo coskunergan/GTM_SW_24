@@ -70,7 +70,7 @@ void Link_Init(void)
         write_frames[i].led1 = i + 1;
         write_frames[i].led2 = 0xFF;
         write_frames[i].led3 = 0x03;
-        write_frames[i].crc = CaclCRC16((uint8_t *)&write_frames[i], 5);        
+        write_frames[i].crc = CaclCRC16((uint8_t *)&write_frames[i], 5);
     }
 }
 
@@ -122,7 +122,7 @@ static void Sent_Leds_Frame(uint8_t client)
 {
     write_frames[client - 1].frame = FRAME_WRITE_LEDS;
     write_frames[client - 1].crc = CaclCRC16((uint8_t *)&write_frames[client - 1], 5);
-    if(client > NUMBER_OF_L_ZONE)
+    if(NUMBER_OF_L_ZONE != 0 && client > NUMBER_OF_L_ZONE)
     {
         vI2CMasterWriteData((client + (R_ZONE_OFFSET - NUMBER_OF_L_ZONE)) << 1, (uint8_t *)&write_frames[client - 1], 7);
     }
@@ -351,7 +351,8 @@ void Link_Procces(void)
                 procces_delay_ms = LOOP_SEPERATE_DELAY_MS;
                 if(read_temp_frame.crc == CaclCRC16((uint8_t *)&read_temp_frame, 2))
                 {
-                    read_frames[client - 1] = read_temp_frame;
+                    read_frames[client - 1].slider.value = read_temp_frame.slider.value;
+                    read_frames[client - 1].touch = read_temp_frame.touch;
                     if(lost_frame_adr == client)
                     {
                         lost_frame_cnt = 0;
@@ -392,6 +393,10 @@ void Link_Procces(void)
                     {
                         Sent_Leds_Frame(2);
                     }
+                }
+                else if(TOTAL_ZONE_NUMBER == 1)
+                {
+                    Sent_Leds_Frame(client);
                 }
                 else
                 {

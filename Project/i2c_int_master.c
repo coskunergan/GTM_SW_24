@@ -287,18 +287,10 @@ void Timer3_ISR(void) interrupt(19)
 
 void vI2CMasterWriteData(uint8_t deviceAddr, uint8_t *dataSource, uint8_t lengthOfData)
 {
-    uint8_t i;
-
-   //while(i2c_state != I2C_IDLE);
-
     i2c_addres = (deviceAddr & 0xFE);
-
     sender_ptr = dataSource;
-
     sender_count = lengthOfData + 1;
-
     receiver_count = 0;
-
     i2c_state = I2C_START;
 }
 
@@ -306,17 +298,10 @@ void vI2CMasterWriteData(uint8_t deviceAddr, uint8_t *dataSource, uint8_t length
 
 void vI2CMasterReadData(uint8_t deviceAddr, uint8_t *target, uint8_t lengthOfData)
 {
-    uint8_t i;
-
-    //while(i2c_state != I2C_IDLE);
-
     i2c_addres = (deviceAddr | 0x1);
-
     sender_count = 1;
     receiver_count = lengthOfData;
-
     receiver_ptr = target;
-
     i2c_state = I2C_START;
 }
 

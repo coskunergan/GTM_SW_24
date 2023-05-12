@@ -1065,6 +1065,9 @@ static void vI2CSlaveRx(void *pvParameters)
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
+    REG_ADDR = 0x18;
+    REG_DATA |= 0x0C;// PB2 & PB3 Pull-Up On
+
     PB4 = 0; // Right
     PB5 = 0; // Left
     PB6 = 0;
@@ -1116,7 +1119,7 @@ static void vI2CSlaveRx(void *pvParameters)
             }
         }
         vTaskDelay(portTICK_TO_MS(10));
-    }
+    }    
 
     xQueueReset(xSlaveReceivedQueue);
 
