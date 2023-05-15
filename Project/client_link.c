@@ -379,28 +379,46 @@ void Link_Procces(void)
             case LINK_WRITE_LOOP:
                 procces_delay_ms = LOOP_SEPERATE_DELAY_MS;
                 link_setup_step = LINK_READ_LOOP;
-                if(TOTAL_ZONE_NUMBER > 2)
-                {
-                    if((client + 2) <= TOTAL_ZONE_NUMBER)
-                    {
-                        Sent_Leds_Frame(client + 2);
-                    }
-                    else if(client == (TOTAL_ZONE_NUMBER - 1))
-                    {
-                        Sent_Leds_Frame(1);
-                    }
-                    else if(client == TOTAL_ZONE_NUMBER)
-                    {
-                        Sent_Leds_Frame(2);
-                    }
-                }
-                else if(TOTAL_ZONE_NUMBER == 1)
-                {
-                    Sent_Leds_Frame(client);
-                }
-                else
-                {
-                    Sent_Leds_Frame((client == 2) ? 1 : 2);
+                                switch(TOTAL_ZONE_NUMBER)
+                {                    
+                    case 4:
+                        if(client == 4)
+                        {
+                            Sent_Leds_Frame(1);
+                        }
+                        else if(client == 3)
+                        {
+                            Sent_Leds_Frame(4);
+                        }
+                        else if(client == 2)
+                        {
+                            Sent_Leds_Frame(3);
+                        }                    
+                        else //if(client == 1)
+                        {
+                            Sent_Leds_Frame(2);
+                        } 
+                        break;
+                    case 3:
+                        if(client == 3)
+                        {
+                            Sent_Leds_Frame(1);
+                        }
+                        else if(client == 2)
+                        {
+                            Sent_Leds_Frame(3);
+                        }
+                        else //if(client == 1)
+                        {
+                            Sent_Leds_Frame(2);
+                        }                        
+                        break;
+                    case 2:
+                        Sent_Leds_Frame((client == 2) ? 1 : 2);
+                        break;
+                    case 1:
+                        Sent_Leds_Frame(client);
+                        break;
                 }
                 break;
             default:
