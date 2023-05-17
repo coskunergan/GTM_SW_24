@@ -93,6 +93,7 @@ static TouchKey_t key_command = KEY_UNDEFINE;
 static uint8_t key_long_press_count;
 
 static uint8_t slider_ignore_cnt = 0;
+static uint8_t touch_send_cnt = 0;
 
 uint8_t slave_addres = 0xFF;
 
@@ -377,7 +378,7 @@ static void vDisplayTask(void *pvParameters)
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
-    vSemaphoreCreateBinary(xDisplaySemaphore);    
+    vSemaphoreCreateBinary(xDisplaySemaphore);
 
     Display_PowerOnTest();
     Display_ContrastWrite(CHIP_RED, HIGH_CONTRAST_CMD);
@@ -417,7 +418,14 @@ static void vProcces(void *pvParameters)
 
         key_press = Get_Key_Table((uint64_t)((uint64_t)keys_flag_h << 32) | keys_flag_l);
 
-        read_frame.touch = key_press;
+        if(touch_send_cnt == 0)
+        {
+            if(read_frame.touch != key_press)
+            {
+                read_frame.touch = key_press;
+                touch_send_cnt = TOUCH_SEND_COUNT;
+            }
+        }
 
         if(key_press == KEY_RELEASE)
         {
@@ -883,7 +891,7 @@ static void vI2CMaster(void *pvParameters)
 
     while(1)
     {
-        vTaskDelay(portTICK_TO_MS(10));        
+        vTaskDelay(portTICK_TO_MS(10));
     }
 
     CLR_SCL();
@@ -1121,7 +1129,7 @@ static void vI2CSlaveRx(void *pvParameters)
             }
         }
         vTaskDelay(portTICK_TO_MS(10));
-    }    
+    }
 
     xQueueReset(xSlaveReceivedQueue);
 
@@ -1279,7 +1287,11 @@ static void vI2CSlaveTx(void *pvParameters)
             xQueueSend(xSlaveTransmidQueue, &read_frame.touch, 0);
             read_frame.crc = CaclCRC16((uint8_t *)read_frame, 2);
             xQueueSend(xSlaveTransmidQueue, &read_frame.crc, 0);
-            xQueueSend(xSlaveTransmidQueue, (uint8_t*)&read_frame.crc + 1, 0);
+            xQueueSend(xSlaveTransmidQueue, (uint8_t *)&read_frame.crc + 1, 0);
+            if(touch_send_cnt)
+            {
+                --touch_send_cnt;
+            }
         }
         else if(vI2CSlaveAddrGet() != 0x7F)
         {

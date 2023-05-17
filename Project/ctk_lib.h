@@ -206,7 +206,7 @@
 #define TK_LEFT_COUNT 			            2
 #define	LONG_KEY_COUNT  		            0
 #define TK_EOT 							    0
-#define	TK_COMFIRM_COUNT  	                0
+#define	TK_COMFIRM_COUNT  	                2
 
 #define RENOVATE_MODE 			            0
 #define KEYS_RENOVATE_FLAG_L 	            0xFFFFFFFF
