@@ -92,6 +92,8 @@ static TouchKey_t key_command = KEY_UNDEFINE;
 
 static uint8_t key_long_press_count;
 
+static uint8_t slider_ignore_cnt = 0;
+
 uint8_t slave_addres = 0xFF;
 
 typedef struct
@@ -598,6 +600,7 @@ static void vKeyRunner(void *pvParameters)
                 }
                 else if((key_press >= KEY_SLIDER_0) && (key_press <= KEY_SLIDER_P))
                 {
+                    slider_ignore_cnt = SLIDER_IGNORE_COUNT;
                     slider_value = key_press - KEY_SLIDER_0;
                     read_frame.slider.bits.slider = slider_value;
                     Display_BarWrite(CHIP_WHITE, 10, true);
@@ -1168,7 +1171,11 @@ static void vI2CSlaveRx(void *pvParameters)
                             key_command = read_frame.slider.bits.slider + KEY_SLIDER_0;
                             xSemaphoreGive(xKeySemaphore);
                         }
-                        if(read_frame.slider.bits.slider != slider_cmd.bits.slider && slider_cmd.bits.slider != 0xF)
+                        if(slider_ignore_cnt)
+                        {
+                            --slider_ignore_cnt;
+                        }
+                        else if(read_frame.slider.bits.slider != slider_cmd.bits.slider && slider_cmd.bits.slider != 0xF)
                         {
                             key_command = slider_cmd.bits.slider + KEY_SLIDER_0;
                             xSemaphoreGive(xKeySemaphore);
