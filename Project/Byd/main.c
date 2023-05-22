@@ -312,7 +312,7 @@ static void prvSetupHardware(void)
     EA = 1;
 
     //Output pin init
-    TRISC = 0xF0;
+    TRISC = 0xF6;
     TRISE = 0;
     PE1 = PE2 = 1;
     TRISH &= ~0x1;
@@ -382,7 +382,7 @@ static void vDisplayTask(void *pvParameters)
 
     Display_PowerOnTest();
     Display_ContrastWrite(CHIP_RED, HIGH_CONTRAST_CMD);
-    Display_ContrastWrite(CHIP_WHITE, HIGH_CONTRAST_CMD);
+    Display_ContrastWrite(CHIP_WHITE, HIGH_CONTRAST_CMD);    
 
     for(;;)
     {
@@ -390,11 +390,11 @@ static void vDisplayTask(void *pvParameters)
 
         Display_SendData();  // 5.03mSn
 
-        vTaskDelay(portTICK_TO_MS(30));
+        vTaskDelay(portTICK_TO_MS(40));
 
         Display_SendCmd(); // 1.43mSn
 
-        vTaskDelay(portTICK_TO_MS(10));
+        vTaskDelay(portTICK_TO_MS(20));
     }
 }
 /*-----------------------------------------------------------*/

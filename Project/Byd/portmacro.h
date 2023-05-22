@@ -35,13 +35,15 @@ void vTimer2ISR(void) interrupt(14);
 void vTimer2ISR(void) interrupt(14) _naked;
 #endif
 
-//void vSerialISR(void) interrupt(17);
 void CTK_ISR() interrupt(12);
 
 void vI2CISR(void) interrupt(10);
 
 void Timer3_ISR(void) interrupt(19);
 
+void vSerialISR0(void) interrupt(17);
+
+void vSerialISR1(void) interrupt(18);
 
 /*-----------------------------------------------------------
  * Port specific definitions.

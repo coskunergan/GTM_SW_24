@@ -8,8 +8,10 @@
 
 #include "FreeRTOS.h"
 #include "display.h"
+#include "serial.h"
+#include "task.h"
 
-#define BIT_DELAY_TIME 21
+// #define BIT_DELAY_TIME 21
 
 const DisplayTableByte_t display_table[] =
 {
@@ -144,8 +146,8 @@ const uint8_t display_char_table[] =
     0  // ' ' off
 };
 
-volatile uint16_t DisplayVideoBuffer[7][NUMBER_OF_CHIP];
-volatile uint16_t DisplayCmdBuffer[2][NUMBER_OF_CHIP];
+volatile uint8_t DisplayVideoBuffer[NUMBER_OF_CHIP][7];
+volatile uint8_t DisplayCmdBuffer[NUMBER_OF_CHIP][2];
 /*************************************************************************/
 /*************************************************************************/
 /*************************************************************************/
@@ -157,79 +159,29 @@ void Delay_Xus(volatile uint8_t t)
     }
 }
 /*************************************************************************/
-void CalcParityBit(uint16_t *ptr)
-{
-    uint8_t i, temp;
-
-    temp = *ptr;
-    *ptr |= (uint16_t)1 << 8; // load parity bit "odd"
-    for(i = 0; i < 8; i++)
-    {
-        if(temp & 1)
-        {
-            *ptr ^= (uint16_t)1 << 8; // calc. parity
-        }
-        temp >>= 1;
-    }
-}
-/*************************************************************************/
-void SendUartData(uint16_t *byte)
-{
-    volatile uint8_t i;
-    volatile uint16_t send_byte[NUMBER_OF_CHIP];
-
-    send_byte[0] = byte[0] << 1;
-    send_byte[1] = byte[1] << 1;
-    send_byte[2] = byte[2] << 1;
-
-    portDISABLE_INTERRUPTS();
-
-    for(i = 0; i < 10; i++)
-    {
-        CHIP_A_PIN = send_byte[0] & 1;
-        CHIP_B_PIN = send_byte[1] & 1;
-        CHIP_C_PIN = send_byte[2] & 1;
-        send_byte[0] >>= 1;
-        send_byte[1] >>= 1;
-        send_byte[2] >>= 1;
-        Delay_Xus(BIT_DELAY_TIME);
-    }
-    CHIP_A_PIN = CHIP_B_PIN = CHIP_C_PIN = 1;
-    //Delay_Xus(BIT_DELAY_TIME);
-    portENABLE_INTERRUPTS();
-}
-/*************************************************************************/
 void Display_SendData(void)
 {
-    SendUartData(DisplayVideoBuffer[0]);
-    SendUartData(DisplayVideoBuffer[1]);
-    SendUartData(DisplayVideoBuffer[2]);
-    SendUartData(DisplayVideoBuffer[3]);
-    SendUartData(DisplayVideoBuffer[4]);
-    SendUartData(DisplayVideoBuffer[5]);
-    SendUartData(DisplayVideoBuffer[6]);
+    Uart_Send_Buffer(&DisplayVideoBuffer[0][0], 7, UART_1);
+    Uart_Send_Buffer(&DisplayVideoBuffer[1][0], 7, UART_0);
 }
 /*************************************************************************/
 void Display_SendCmd(void)
 {
-    SendUartData(DisplayCmdBuffer[0]);
-    SendUartData(DisplayCmdBuffer[1]);
+    Uart_Send_Buffer(&DisplayCmdBuffer[0][0], 2, UART_1);
+    Uart_Send_Buffer(&DisplayCmdBuffer[1][0], 2, UART_0);
 }
 /*************************************************************************/
 void Display_PowerOnTest(void)
 {
     uint8_t i;
 
-    CHIP_A_PIN = 1;
-    CHIP_B_PIN = 1;
-    CHIP_C_PIN = 1;
+    xSerialPortInit(UART_0, 19200, serODD_PARITY, serBITS_9, 1, 7);// beyaz
+    xSerialPortInit(UART_1, 19200, serODD_PARITY, serBITS_9, 1, 7);// kırmızı
 
     for(i = 0; i < NUMBER_OF_CHIP; i++)
     {
-        DisplayVideoBuffer[0][i] = 0x08;
-        CalcParityBit(&DisplayVideoBuffer[0][i]);
-        DisplayCmdBuffer[0][i] = 0x18;
-        CalcParityBit(&DisplayCmdBuffer[0][i]);
+        DisplayVideoBuffer[i][0] = 0x08;
+        DisplayCmdBuffer[i][0] = 0x18;
     }
 
     Display_ContrastWrite(CHIP_RED, LOW_CONTRAST_CMD);
@@ -246,8 +198,7 @@ void Display_CharacterWrite(DispSel_t disp, Character_t value)
 {
     uint8_t chip = display_table[disp].bits.chip;
     uint8_t index = display_table[disp].bits.index;
-    DisplayVideoBuffer[index][chip] = display_char_table[value];
-    CalcParityBit(&DisplayVideoBuffer[index][chip]);
+    DisplayVideoBuffer[chip][index] = display_char_table[value];
 }
 /****************************************************************************/
 void Display_IconWrite(IconSel_t icon, bool on_off)
@@ -257,13 +208,12 @@ void Display_IconWrite(IconSel_t icon, bool on_off)
     uint8_t bits = icon_table[icon].bits.bits;
     if(on_off)
     {
-        DisplayVideoBuffer[index][chip] |= (1 << bits);
+        DisplayVideoBuffer[chip][index] |= (1 << bits);
     }
     else
     {
-        DisplayVideoBuffer[index][chip] &= ~(1 << bits);
+        DisplayVideoBuffer[chip][index] &= ~(1 << bits);
     }
-    CalcParityBit(&DisplayVideoBuffer[index][chip]);
 }
 /****************************************************************************/
 void Display_IconToggle(IconSel_t icon)
@@ -271,18 +221,16 @@ void Display_IconToggle(IconSel_t icon)
     uint8_t chip = icon_table[icon].bits.chip;
     uint8_t index = icon_table[icon].bits.index;
     uint8_t bits = icon_table[icon].bits.bits;
-    DisplayVideoBuffer[index][chip] ^= (1 << bits);
-    CalcParityBit(&DisplayVideoBuffer[index][chip]);
+    DisplayVideoBuffer[chip][index] ^= (1 << bits);
 }
 /****************************************************************************/
 void Display_ContrastWrite(ChipSel_t sel, uint8_t value)
 {
-    DisplayCmdBuffer[1][sel] = value;
+    DisplayCmdBuffer[sel][1] = value;
     if(sel == CHIP_DISPLAY)
     {
-        DisplayCmdBuffer[1][sel] &= ~0x1;
+        DisplayCmdBuffer[sel][1] &= ~0x1;
     }
-    CalcParityBit(&DisplayCmdBuffer[1][sel]);
 }
 /****************************************************************************/
 void Display_SliderWrite(ChipSel_t sel, uint8_t slider_value, bool on_off)
@@ -314,25 +262,24 @@ void Display_SliderWrite(ChipSel_t sel, uint8_t slider_value, bool on_off)
         {
             if(on_off)
             {
-                DisplayVideoBuffer[index][chip] |= (1 << bits);
+                DisplayVideoBuffer[chip][index] |= (1 << bits);
             }
             else
             {
-                DisplayVideoBuffer[index][chip] &= ~(1 << bits);
+                DisplayVideoBuffer[chip][index] &= ~(1 << bits);
             }
         }
         else
         {
             if(on_off)
             {
-                DisplayVideoBuffer[index][chip] &= ~(1 << bits);
+                DisplayVideoBuffer[chip][index] &= ~(1 << bits);
             }
             else
             {
-                DisplayVideoBuffer[index][chip] |= (1 << bits);
+                DisplayVideoBuffer[chip][index] |= (1 << bits);
             }
         }
-        CalcParityBit(&DisplayVideoBuffer[index][chip]);
     }
 }
 /****************************************************************************/
@@ -365,25 +312,24 @@ void Display_BarWrite(ChipSel_t sel, uint8_t bar_value, bool on_off)
         {
             if(on_off)
             {
-                DisplayVideoBuffer[index][chip] |= (1 << bits);
+                DisplayVideoBuffer[chip][index] |= (1 << bits);
             }
             else
             {
-                DisplayVideoBuffer[index][chip] &= ~(1 << bits);
+                DisplayVideoBuffer[chip][index] &= ~(1 << bits);
             }
         }
         else
         {
             if(on_off)
             {
-                DisplayVideoBuffer[index][chip] &= ~(1 << bits);
+                DisplayVideoBuffer[chip][index] &= ~(1 << bits);
             }
             else
             {
-                DisplayVideoBuffer[index][chip] |= (1 << bits);
+                DisplayVideoBuffer[chip][index] |= (1 << bits);
             }
         }
-        CalcParityBit(&DisplayVideoBuffer[index][chip]);
     }
 }
 /****************************************************************************/
