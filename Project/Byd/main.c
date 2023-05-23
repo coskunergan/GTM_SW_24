@@ -382,19 +382,19 @@ static void vDisplayTask(void *pvParameters)
 
     Display_PowerOnTest();
     Display_ContrastWrite(CHIP_RED, HIGH_CONTRAST_CMD);
-    Display_ContrastWrite(CHIP_WHITE, HIGH_CONTRAST_CMD);    
+    Display_ContrastWrite(CHIP_WHITE, HIGH_CONTRAST_CMD);
 
     for(;;)
     {
-        xSemaphoreTake(xDisplaySemaphore, portTICK_TO_MS(100));
+        xSemaphoreTake(xDisplaySemaphore, portTICK_TO_MS(300));
 
-        Display_SendData();  // 5.03mSn
+        Display_SendData();
 
-        vTaskDelay(portTICK_TO_MS(40));
+        vTaskDelay(portTICK_TO_MS(10));
 
-        Display_SendCmd(); // 1.43mSn
+        Display_SendCmd();      
 
-        vTaskDelay(portTICK_TO_MS(20));
+        vTaskDelay(portTICK_TO_MS(10));
     }
 }
 /*-----------------------------------------------------------*/
@@ -414,6 +414,8 @@ static void vProcces(void *pvParameters)
 
     for(;;)
     {
+        portYIELD();
+
         CTK_Procces();
 
         key_press = Get_Key_Table((uint64_t)((uint64_t)keys_flag_h << 32) | keys_flag_l);
@@ -1065,13 +1067,33 @@ static void vI2CMaster(void *pvParameters)
 //     }
 // }
 /*-----------------------------------------------------------*/
+
+void vApplicationTickHook(void)
+{
+    static uint8_t rst_count = 0;
+    if(!PC4) // SDA pin
+    {
+        if(++rst_count > 15) // 150mSn
+        {
+            SOFT_RST = 0x55;    //LOST MSG RESTART
+            while(1);
+        }
+    }
+    else
+    {
+        rst_count = 0;
+    }
+}
+
+/*-----------------------------------------------------------*/
+
 static void vI2CSlaveRx(void *pvParameters)
 {
     uint8_t mem_led1 = 0xAA;
     uint8_t mem_led2 = 0xAA;
     uint8_t mem_led3 = 0xAA;
     uint8_t mem_mode = 0xAA;
-    uint8_t i, rst_count = 0;
+    uint8_t i;
     /* Just to prevent compiler warnings. */
     (void) pvParameters;
 
@@ -1135,7 +1157,7 @@ static void vI2CSlaveRx(void *pvParameters)
 
     for(;;)
     {
-        if(xSemaphoreTake(xSlaveReceivedSemaphore, portTICK_TO_MS(10)) == pdPASS)
+        if(xSemaphoreTake(xSlaveReceivedSemaphore, portMAX_DELAY) == pdPASS)
         {
             uint8_t index = 0;
             while(xQueueReceive(xSlaveReceivedQueue, (uint8_t *)((uint8_t *)write_frame + index), 0) == (portBASE_TYPE) pdTRUE)
@@ -1202,8 +1224,7 @@ static void vI2CSlaveRx(void *pvParameters)
                                     Display_IconWrite(RED_WARM_MIN + i, false);
                                 }
                                 write_frame.led1 >>= 1;
-                            }
-                            xSemaphoreGive(xDisplaySemaphore);
+                            }                            
                         }
                         if(mem_led2 != write_frame.led2)
                         {
@@ -1219,8 +1240,7 @@ static void vI2CSlaveRx(void *pvParameters)
                                     Display_IconWrite(WHITE_WARM_MIN + i, false);
                                 }
                                 write_frame.led2 >>= 1;
-                            }
-                            xSemaphoreGive(xDisplaySemaphore);
+                            }                            
                         }
                         if(mem_led3 != write_frame.led3)
                         {
@@ -1240,27 +1260,15 @@ static void vI2CSlaveRx(void *pvParameters)
                             else
                             {
                                 Display_IconWrite(WHITE_FUTURE_FONC_2, false);
-                            }
-                            xSemaphoreGive(xDisplaySemaphore);
+                            }                            
                         }
+                        xSemaphoreGive(xDisplaySemaphore);
                         break;
                     default:
                         break;
                 }
             }
             xQueueReset(xSlaveReceivedQueue);
-        }
-        else if(!PC4) // SDA pin
-        {
-            if(++rst_count > 15) // 150mSn
-            {
-                SOFT_RST = 0x55;    //LOST MSG RESTART
-                while(1);
-            }
-        }
-        else
-        {
-            rst_count = 0;
         }
     }
 }

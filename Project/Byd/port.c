@@ -395,7 +395,7 @@ static void prvSetupTimerInterrupt(void)
     SFRPAGE = 0;
 
     EA = 0;
-    IPL1 |= 0x80; //T2 set
+    IPL1 |= 0x80; //T2 set    
     portCLEAR_INTERRUPT_FLAG();
     TIMER2_CFG &= ~0x01; //T2 Stop
     TIMER2_SET_H = ucHighCaptureByte;
