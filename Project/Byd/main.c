@@ -362,9 +362,12 @@ static void vWdtClearTask(void *pvParameters)
     {
         vTaskDelay(portTICK_TO_MS(500));
 
+        PA0 = 1;
+
         if(CTK_RunCheck())
         {
             WDT_CTRL = 7;
+            PA0 = 0;
         }
 
         prvToggleOnBoardLED();
@@ -390,11 +393,11 @@ static void vDisplayTask(void *pvParameters)
 
         Display_SendData();
 
-        vTaskDelay(portTICK_TO_MS(10));
+        vTaskDelay(portTICK_TO_MS(20));
 
-        Display_SendCmd();      
+        Display_SendCmd();
 
-        vTaskDelay(portTICK_TO_MS(10));
+        vTaskDelay(portTICK_TO_MS(20));
     }
 }
 /*-----------------------------------------------------------*/
@@ -1071,10 +1074,25 @@ static void vI2CMaster(void *pvParameters)
 void vApplicationTickHook(void)
 {
     static uint8_t rst_count = 0;
-    if(!PC4) // SDA pin
+    if(!PC4 && !PC5) // SDA ve SCL pin
     {
         if(++rst_count > 15) // 150mSn
         {
+            PA0 = 1;
+            for(volatile int i = 0; i < 100; i++);
+            PA0 = 0;
+            for(volatile int i = 0; i < 100; i++);
+            PA0 = 1;
+            for(volatile int i = 0; i < 100; i++);
+            PA0 = 0;
+            for(volatile int i = 0; i < 100; i++);
+            PA0 = 1;
+            for(volatile int i = 0; i < 100; i++);
+            PA0 = 0;
+            for(volatile int i = 0; i < 100; i++);
+            PA0 = 1;
+            for(volatile int i = 0; i < 100; i++);
+            PA0 = 0;            
             SOFT_RST = 0x55;    //LOST MSG RESTART
             while(1);
         }
@@ -1224,7 +1242,7 @@ static void vI2CSlaveRx(void *pvParameters)
                                     Display_IconWrite(RED_WARM_MIN + i, false);
                                 }
                                 write_frame.led1 >>= 1;
-                            }                            
+                            }
                         }
                         if(mem_led2 != write_frame.led2)
                         {
@@ -1240,7 +1258,7 @@ static void vI2CSlaveRx(void *pvParameters)
                                     Display_IconWrite(WHITE_WARM_MIN + i, false);
                                 }
                                 write_frame.led2 >>= 1;
-                            }                            
+                            }
                         }
                         if(mem_led3 != write_frame.led3)
                         {
@@ -1260,7 +1278,7 @@ static void vI2CSlaveRx(void *pvParameters)
                             else
                             {
                                 Display_IconWrite(WHITE_FUTURE_FONC_2, false);
-                            }                            
+                            }
                         }
                         xSemaphoreGive(xDisplaySemaphore);
                         break;
@@ -1269,6 +1287,7 @@ static void vI2CSlaveRx(void *pvParameters)
                 }
             }
             xQueueReset(xSlaveReceivedQueue);
+            xSemaphoreGive(xSlaveTransmidSemaphore);// reload
         }
     }
 }
@@ -1303,6 +1322,13 @@ static void vI2CSlaveTx(void *pvParameters)
         }
         else if(vI2CSlaveAddrGet() != 0x7F)
         {
+            PA0 = 1;
+            for(volatile int i = 0; i < 100; i++);
+            PA0 = 0;
+            for(volatile int i = 0; i < 100; i++);
+            PA0 = 1;
+            for(volatile int i = 0; i < 100; i++);
+            PA0 = 0;
             SOFT_RST = 0x55;    //LOST MSG RESTART
             while(1);
         }
