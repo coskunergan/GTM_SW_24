@@ -35,6 +35,7 @@ typedef enum
 typedef enum
 {
     SLIDER_OFF = 0,
+    SLIDER_WARNING,
     SLIDER_DOUBLE_COLOR,
     SLIDER_SINGLE_COLOR_RED,
     SLIDER_SINGLE_COLOR_WHITE

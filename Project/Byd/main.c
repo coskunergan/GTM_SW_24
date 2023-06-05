@@ -588,28 +588,51 @@ static void vKeyRunner(void *pvParameters)
                     Display_BarWrite(CHIP_RED, 10, false);
                     Display_SliderWrite(CHIP_WHITE, 10, false);
                     Display_SliderWrite(CHIP_RED, 10, false);
-                    Display_IconWrite(RED_BAR_0, false);
-                    Display_IconWrite(WHITE_BAR_0, false);
-                    Display_IconWrite(RED_BAR_1, false);
-                    Display_IconWrite(WHITE_BAR_1, false);
-                    Display_IconWrite(RED_BAR_2, false);
-                    Display_IconWrite(WHITE_BAR_2, false);
-                    Display_IconWrite(RED_BAR_3, false);
-                    Display_IconWrite(WHITE_BAR_3, false);
-                    Display_IconWrite(RED_BAR_4, false);
-                    Display_IconWrite(WHITE_BAR_4, false);
-                    Display_IconWrite(RED_BAR_5, false);
-                    Display_IconWrite(WHITE_BAR_5, false);
-                    Display_IconWrite(RED_BAR_6, false);
-                    Display_IconWrite(WHITE_BAR_6, false);
-                    Display_IconWrite(RED_BAR_7, false);
-                    Display_IconWrite(WHITE_BAR_7, false);
-                    Display_IconWrite(RED_BAR_8, false);
-                    Display_IconWrite(WHITE_BAR_8, false);
-                    Display_IconWrite(RED_BAR_9, false);
-                    Display_IconWrite(WHITE_BAR_9, false);
-                    Display_IconWrite(RED_BAR_P, false);
-                    Display_IconWrite(WHITE_BAR_P, false);
+                }
+                else if(slider_cmd.bits.mode == SLIDER_WARNING)
+                {
+                    Display_BarWrite(CHIP_WHITE, 10, false);
+                    Display_BarWrite(CHIP_RED, 10, false);
+                    Display_SliderWrite(CHIP_WHITE, 10, false);
+                    Display_SliderWrite(CHIP_RED, 10, false);
+                    switch(slider_cmd.bits.slider)
+                    {
+                        case 0:
+                            Display_IconWrite(RED_BAR_0, true);
+                            break;
+                        case 1:
+                            Display_IconWrite(RED_BAR_1, true);
+                            break;
+                        case 2:
+                            Display_IconWrite(RED_BAR_2, true);
+                            break;
+                        case 3:
+                            Display_IconWrite(RED_BAR_3, true);
+                            break;
+                        case 4:
+                            Display_IconWrite(RED_BAR_4, true);
+                            break;
+                        case 5:
+                            Display_IconWrite(RED_BAR_5, true);
+                            break;
+                        case 6:
+                            Display_IconWrite(RED_BAR_6, true);
+                            break;
+                        case 7:
+                            Display_IconWrite(RED_BAR_7, true);
+                            break;
+                        case 8:
+                            Display_IconWrite(RED_BAR_8, true);
+                            break;
+                        case 9:
+                            Display_IconWrite(RED_BAR_9, true);
+                            break;
+                        case 10:
+                            Display_IconWrite(RED_BAR_P, true);
+                            break;
+                        default:
+                            break;
+                    }
                 }
                 else if((key_press >= KEY_SLIDER_0) && (key_press <= KEY_SLIDER_P))
                 {
@@ -1092,7 +1115,7 @@ void vApplicationTickHook(void)
             for(volatile int i = 0; i < 100; i++);
             PA0 = 1;
             for(volatile int i = 0; i < 100; i++);
-            PA0 = 0;            
+            PA0 = 0;
             SOFT_RST = 0x55;    //LOST MSG RESTART
             while(1);
         }
