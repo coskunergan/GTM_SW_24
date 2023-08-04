@@ -18,8 +18,9 @@
 #define DISPLAY_TIME_LOW DISP_LOW
 #define DISPLAY_TIME_HIGH DISP_HIGH
 
-#define HIGH_CONTRAST_CMD   0x87//0xBB
-#define LOW_CONTRAST_CMD    0x87
+#define CONTRAST_CMD_DISPLAY    0xF5
+#define CONTRAST_CMD_WHITE      0xF5
+#define CONTRAST_CMD_RED        0xFF
 
 #define seg_a	0
 #define seg_b	1
@@ -162,16 +163,16 @@ typedef enum
 typedef enum
 {
     CHIP_RED = 0,
-    CHIP_WHITE,  
-    CHIP_DISPLAY, 
-    NUMBER_OF_CHIP 
+    CHIP_WHITE,
+    CHIP_DISPLAY,
+    NUMBER_OF_CHIP
 } ChipSel_t;
 
 typedef enum
 {
     DISP_LOW = 0,
-    DISP_HIGH,    
-    NUMBER_OF_DISPLAY    
+    DISP_HIGH,
+    NUMBER_OF_DISPLAY
 } DispSel_t;
 
 typedef union
@@ -181,7 +182,7 @@ typedef union
     {
         uint8_t bits: 3;
         uint8_t index: 3;
-        uint8_t chip: 2;        
+        uint8_t chip: 2;
     } bits;
 } DisplayIconTableByte_t;
 
@@ -191,7 +192,7 @@ typedef union
     struct
     {
         uint8_t index: 4;
-        uint8_t chip: 4;        
+        uint8_t chip: 4;
     } bits;
 } DisplayTableByte_t;
 

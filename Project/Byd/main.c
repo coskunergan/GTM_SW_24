@@ -384,8 +384,8 @@ static void vDisplayTask(void *pvParameters)
     vSemaphoreCreateBinary(xDisplaySemaphore);
 
     Display_PowerOnTest();
-    Display_ContrastWrite(CHIP_RED, HIGH_CONTRAST_CMD);
-    Display_ContrastWrite(CHIP_WHITE, HIGH_CONTRAST_CMD);
+    Display_ContrastWrite(CHIP_RED, CONTRAST_CMD_RED);
+    Display_ContrastWrite(CHIP_WHITE, CONTRAST_CMD_WHITE);
 
     for(;;)
     {

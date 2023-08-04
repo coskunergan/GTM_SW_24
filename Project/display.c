@@ -184,9 +184,8 @@ void Display_PowerOnTest(void)
         DisplayCmdBuffer[i][0] = 0x18;
     }
 
-    Display_ContrastWrite(CHIP_RED, LOW_CONTRAST_CMD);
-    Display_ContrastWrite(CHIP_WHITE, LOW_CONTRAST_CMD);
-    Display_ContrastWrite(CHIP_DISPLAY, HIGH_CONTRAST_CMD);
+    Display_ContrastWrite(CHIP_RED, CONTRAST_CMD_RED);
+    Display_ContrastWrite(CHIP_WHITE, CONTRAST_CMD_WHITE);
 
     for(i = 0; i < NUMBER_OF_ICON; i++)
     {
