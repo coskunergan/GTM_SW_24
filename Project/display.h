@@ -19,8 +19,8 @@
 #define DISPLAY_TIME_HIGH DISP_HIGH
 
 #define CONTRAST_CMD_DISPLAY    0xF5
-#define CONTRAST_CMD_WHITE      0xF5
-#define CONTRAST_CMD_RED        0xFF
+#define CONTRAST_CMD_WHITE      0x13
+#define CONTRAST_CMD_RED        0x13
 
 #define seg_a	0
 #define seg_b	1
