@@ -87,6 +87,8 @@ SemaphoreHandle_t xSlaveTransmidSemaphore;
 extern QueueHandle_t xSlaveReceivedQueue;
 extern QueueHandle_t xSlaveTransmidQueue;
 
+extern volatile uint8_t I2CSlaveTransmidBufferIndex;
+
 static TouchKey_t key_press = KEY_UNDEFINE;
 static TouchKey_t key_command = KEY_UNDEFINE;
 
@@ -1309,6 +1311,7 @@ static void vI2CSlaveRx(void *pvParameters)
                         break;
                 }
             }
+            I2CSlaveTransmidBufferIndex = 0; 
             xQueueReset(xSlaveReceivedQueue);
             xSemaphoreGive(xSlaveTransmidSemaphore);// reload
         }
@@ -1316,7 +1319,7 @@ static void vI2CSlaveRx(void *pvParameters)
 }
 /*-----------------------------------------------------------*/
 static void vI2CSlaveTx(void *pvParameters)
-{
+{    
     uint8_t rst_cnt = 0;
 
     read_frame.slider.value = 0;
@@ -1337,7 +1340,8 @@ static void vI2CSlaveTx(void *pvParameters)
             xQueueSend(xSlaveTransmidQueue, &read_frame.touch, 0);
             read_frame.crc = CaclCRC16((uint8_t *)read_frame, 2);
             xQueueSend(xSlaveTransmidQueue, &read_frame.crc, 0);
-            xQueueSend(xSlaveTransmidQueue, (uint8_t *)&read_frame.crc + 1, 0);
+            xQueueSend(xSlaveTransmidQueue, (uint8_t *)&read_frame.crc + 1, 0);  
+            I2CSlaveTransmidBufferIndex = 0;          
             if(touch_send_cnt)
             {
                 --touch_send_cnt;

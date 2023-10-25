@@ -174,7 +174,11 @@ void vI2CISR(void) interrupt(10)
                     IICBUF = temp;
                 }
                 IICCON |= 0x04;
-                ++I2CSlaveTransmidBufferIndex;
+                if(++I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
+                {
+                    I2CSlaveTransmidBufferIndex = 0;
+                    xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
+                }
             }
             else // WR
             {
@@ -189,14 +193,14 @@ void vI2CISR(void) interrupt(10)
                         xSemaphoreGiveFromISR(xSlaveReceivedSemaphore, &xHigherPriorityTaskWoken);
                     }
                 }
-                else
-                {
-                    if(I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
-                    {
-                        I2CSlaveTransmidBufferIndex = 0;
-                        xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
-                    }
-                }
+                // else
+                // {
+                //      if(++I2CSlaveTransmidBufferIndex >= I2CTransmitedBufferSize)
+                //     {
+                //         I2CSlaveTransmidBufferIndex = 0;
+                //         xSemaphoreGiveFromISR(xSlaveTransmidSemaphore, &xHigherPriorityTaskWoken);
+                //     }
+                // }
             }
         }
         if(IICSTAT & 0x01) // conflict WR

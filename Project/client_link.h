@@ -26,7 +26,7 @@
 
 typedef enum
 {
-    NO_FRAME_TYPE = 0,
+    NO_FRAME_TYPE = 0x50,
     SET_ADR_FRAME,
     NEXT_LINK_FRAME,
     WRITE_LED_FRAME,
@@ -35,6 +35,7 @@ typedef enum
 typedef enum
 {
     SLIDER_OFF = 0,
+    SLIDER_RESERVE,
     SLIDER_WARNING,
     SLIDER_DOUBLE_COLOR,
     SLIDER_SINGLE_COLOR_RED,
