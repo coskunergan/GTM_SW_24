@@ -638,62 +638,124 @@ static void vKeyRunner(void *pvParameters)
                 }
                 else if((key_press >= KEY_SLIDER_0) && (key_press <= KEY_SLIDER_P))
                 {
-                    slider_ignore_cnt = SLIDER_IGNORE_COUNT;
-                    slider_value = key_press - KEY_SLIDER_0;
-                    read_frame.slider.bits.slider = slider_value;
-                    Display_BarWrite(CHIP_WHITE, 10, true);
-                    Display_BarWrite(CHIP_RED, 10, false);
-                    Display_SliderWrite(CHIP_WHITE, 10, true);
-                    Display_SliderWrite(CHIP_WHITE, slider_value, false);
-                    Display_SliderWrite(CHIP_RED, slider_value, true);
-                    switch(slider_value)
+                    if(slider_cmd.bits.mode == SLIDER_DOUBLE_COLOR)
                     {
-                        case 0:
-                            Display_IconWrite(RED_BAR_0, true);
-                            Display_IconWrite(WHITE_BAR_0, false);
-                            break;
-                        case 1:
-                            Display_IconWrite(RED_BAR_1, true);
-                            Display_IconWrite(WHITE_BAR_1, false);
-                            break;
-                        case 2:
-                            Display_IconWrite(RED_BAR_2, true);
-                            Display_IconWrite(WHITE_BAR_2, false);
-                            break;
-                        case 3:
-                            Display_IconWrite(RED_BAR_3, true);
-                            Display_IconWrite(WHITE_BAR_3, false);
-                            break;
-                        case 4:
-                            Display_IconWrite(RED_BAR_4, true);
-                            Display_IconWrite(WHITE_BAR_4, false);
-                            break;
-                        case 5:
-                            Display_IconWrite(RED_BAR_5, true);
-                            Display_IconWrite(WHITE_BAR_5, false);
-                            break;
-                        case 6:
-                            Display_IconWrite(RED_BAR_6, true);
-                            Display_IconWrite(WHITE_BAR_6, false);
-                            break;
-                        case 7:
-                            Display_IconWrite(RED_BAR_7, true);
-                            Display_IconWrite(WHITE_BAR_7, false);
-                            break;
-                        case 8:
-                            Display_IconWrite(RED_BAR_8, true);
-                            Display_IconWrite(WHITE_BAR_8, false);
-                            break;
-                        case 9:
-                            Display_IconWrite(RED_BAR_9, true);
-                            Display_IconWrite(WHITE_BAR_9, false);
-                            break;
-                        case 10:
-                            Display_IconWrite(RED_BAR_P, true);
-                            Display_IconWrite(WHITE_BAR_P, false);
-                            break;
-                        default:
-                            break;
+                        slider_ignore_cnt = SLIDER_IGNORE_COUNT;
+                        slider_value = key_press - KEY_SLIDER_0;
+                        read_frame.slider.bits.slider = slider_value;
+                        Display_BarWrite(CHIP_WHITE, 10, true);
+                        Display_BarWrite(CHIP_RED, 10, false);
+                        Display_SliderWrite(CHIP_WHITE, 10, true);
+                        Display_SliderWrite(CHIP_WHITE, slider_value, false);
+                        Display_SliderWrite(CHIP_RED, slider_value, true);
+                        switch(slider_value)
+                        {
+                            case 0:
+                                Display_IconWrite(RED_BAR_0, true);
+                                Display_IconWrite(WHITE_BAR_0, false);
+                                break;
+                            case 1:
+                                Display_IconWrite(RED_BAR_1, true);
+                                Display_IconWrite(WHITE_BAR_1, false);
+                                break;
+                            case 2:
+                                Display_IconWrite(RED_BAR_2, true);
+                                Display_IconWrite(WHITE_BAR_2, false);
+                                break;
+                            case 3:
+                                Display_IconWrite(RED_BAR_3, true);
+                                Display_IconWrite(WHITE_BAR_3, false);
+                                break;
+                            case 4:
+                                Display_IconWrite(RED_BAR_4, true);
+                                Display_IconWrite(WHITE_BAR_4, false);
+                                break;
+                            case 5:
+                                Display_IconWrite(RED_BAR_5, true);
+                                Display_IconWrite(WHITE_BAR_5, false);
+                                break;
+                            case 6:
+                                Display_IconWrite(RED_BAR_6, true);
+                                Display_IconWrite(WHITE_BAR_6, false);
+                                break;
+                            case 7:
+                                Display_IconWrite(RED_BAR_7, true);
+                                Display_IconWrite(WHITE_BAR_7, false);
+                                break;
+                            case 8:
+                                Display_IconWrite(RED_BAR_8, true);
+                                Display_IconWrite(WHITE_BAR_8, false);
+                                break;
+                            case 9:
+                                Display_IconWrite(RED_BAR_9, true);
+                                Display_IconWrite(WHITE_BAR_9, false);
+                                break;
+                            case 10:
+                                Display_IconWrite(RED_BAR_P, true);
+                                Display_IconWrite(WHITE_BAR_P, false);
+                                break;
+                            default:
+                                break;
+                        }
+                    }
+                    else if(slider_cmd.bits.mode == SLIDER_SINGLE_COLOR_RED)
+                    {
+                        slider_ignore_cnt = SLIDER_IGNORE_COUNT;
+                        slider_value = key_press - KEY_SLIDER_0;
+                        read_frame.slider.bits.slider = slider_value;
+                        Display_BarWrite(CHIP_WHITE, 10, false);
+                        Display_BarWrite(CHIP_RED, 10, false);
+                        Display_SliderWrite(CHIP_WHITE, 10, true);
+                        Display_SliderWrite(CHIP_RED, 10, true);
+                        switch(slider_value)
+                        {
+                            case 0:
+                                Display_IconWrite(RED_BAR_0, true);
+                                Display_IconWrite(WHITE_BAR_0, true);
+                                break;
+                            case 1:
+                                Display_IconWrite(RED_BAR_1, true);
+                                Display_IconWrite(WHITE_BAR_1, true);
+                                break;
+                            case 2:
+                                Display_IconWrite(RED_BAR_2, true);
+                                Display_IconWrite(WHITE_BAR_2, true);
+                                break;
+                            case 3:
+                                Display_IconWrite(RED_BAR_3, true);
+                                Display_IconWrite(WHITE_BAR_3, true);
+                                break;
+                            case 4:
+                                Display_IconWrite(RED_BAR_4, true);
+                                Display_IconWrite(WHITE_BAR_4, true);
+                                break;
+                            case 5:
+                                Display_IconWrite(RED_BAR_5, true);
+                                Display_IconWrite(WHITE_BAR_5, true);
+                                break;
+                            case 6:
+                                Display_IconWrite(RED_BAR_6, true);
+                                Display_IconWrite(WHITE_BAR_6, true);
+                                break;
+                            case 7:
+                                Display_IconWrite(RED_BAR_7, true);
+                                Display_IconWrite(WHITE_BAR_7, true);
+                                break;
+                            case 8:
+                                Display_IconWrite(RED_BAR_8, true);
+                                Display_IconWrite(WHITE_BAR_8, true);
+                                break;
+                            case 9:
+                                Display_IconWrite(RED_BAR_9, true);
+                                Display_IconWrite(WHITE_BAR_9, true);
+                                break;
+                            case 10:
+                                Display_IconWrite(RED_BAR_P, true);
+                                Display_IconWrite(WHITE_BAR_P, true);
+                                break;
+                            default:
+                                break;
+                        }
                     }
                 }
                 // else if(key_press == KEY_PAUSE)
